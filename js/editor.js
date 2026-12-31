@@ -50,7 +50,7 @@ export class Editor {
     t('edHeading', c.editorHeading); t('edPreview', c.preview); t('edShare', c.share); t('edCopy', c.copyLink); t('edBack', c.back);
     t('edResume', c.draftResume); t('edFresh', c.draftNew); t('edClear', c.draftClear); t('edExport', c.exportButton); $('edDraft').querySelector('p').textContent = c.draftFound; this.news.translate();
     for (const k of TEXT_KEYS) this.root.querySelector(`label[for=${IDS[k]}]`).textContent = c[k + 'Label'];
-    $('edRecipient').placeholder = c.recipientPlaceholder;
+    $('edRecipient').placeholder = c.recipientPlaceholder; $('edSender').placeholder = c.senderPlaceholder;
     this.root.querySelector('label[for=edMusic]').textContent = c.musicLabel;
     const { audio, sharing } = this.config, sel = $('edMusic'), now = sel.value, usable = audio.enabled && audio.tracks.some((x) => x.src);
     $('musicField').hidden = !(usable && sharing.allowMusicChoice);

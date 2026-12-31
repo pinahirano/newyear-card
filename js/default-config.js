@@ -75,12 +75,10 @@ export default {
       "audioOn": "音楽を再生する",
       "audioOff": "音楽を消す",
       "audioUnavailable": "音声を再生できないため、映像のみで続けます。",
-      "createPrompt": "🎍 あなたのメッセージを送ろう",
       "recipientLabel": "受取人のお名前",
       "recipientPlaceholder": "例：山田 花子 様（空欄でも送れます）",
       "senderLabel": "贈り主のお名前",
       "senderPlaceholder": "👉 お名前を入力してください",
-      "createButton": "👉 作る",
       "editorHeading": "あなたのカード",
       "titleLabel": "見出し",
       "messageLabel": "最後の画面のメッセージ",
@@ -132,7 +130,8 @@ export default {
       "newsTitleLabel": "メッセージのタイトル",
       "newsFirst": "2027年もよろしくお願いします！",
       "introLineLabel": "最初の画面の言葉",
-      "tooLongCells": "{field}は{max}文字以内にしてください（半角は2文字で1文字分）。"
+      "tooLongCells": "{field}は{max}文字以内にしてください（半角は2文字で1文字分）。",
+      "openForm": "入力フォームを開く"
     }
   },
   "audio": {
@@ -198,7 +197,11 @@ export default {
       },
       "pop": {
         "src": "./audio/pop.m4a",
-        "volume": 0.9
+        "volume": 1
+      },
+      "launch": {
+        "src": "./audio/launch.m4a",
+        "volume": 0.7
       }
     }
   },
@@ -239,7 +242,6 @@ export default {
       "pullBack": 2200,
       "signature": 4000,
       "greeting": 4200,
-      "panelIn": 600,
       "lift": [
         200,
         2400
@@ -260,7 +262,6 @@ export default {
     "ledName": "#A8FFB8",
     "gold": "#FFD369",
     "text": "#FFFFFF",
-    "panel": "#04140B",
     "button": "#10733B",
     "boardFont": "'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif",
     "boardText": "#FFFFFF",

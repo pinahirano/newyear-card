@@ -5,7 +5,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const isObj = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
 const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
 const START_ON = ['start', 'board', 'finale'];
-export const EFFECTS = ['opening', 'fix', 'drumroll', 'first', 'pop'];
+export const EFFECTS = ['opening', 'fix', 'drumroll', 'first', 'pop', 'launch'];
 const TIMING = {
   scene: ['intro'],
   start: ['title', 'reveal', 'lights', 'zoom', 'zoomEnd', 'first'],
@@ -91,13 +91,13 @@ export function validateConfig(c) {
       }
     }
   }
-  for (const k of ['displayFont', 'ledFont', 'ledTitle', 'ledMessage', 'ledName', 'bodyFont', 'gold', 'text', 'panel', 'button', 'boardFont', 'boardText', 'boardRank']) need(typeof c.style[k] === 'string', `style.${k} がありません`);
+  for (const k of ['displayFont', 'ledFont', 'ledTitle', 'ledMessage', 'ledName', 'bodyFont', 'gold', 'text', 'button', 'boardFont', 'boardText', 'boardRank']) need(typeof c.style[k] === 'string', `style.${k} がありません`);
   for (const k of ['hold', 'morph']) need(isNum(c.timingMs.droneShow?.[k]) && c.timingMs.droneShow[k] >= 300, `timingMs.droneShow.${k} は 300 以上の数値です`);
   const rk = c.timingMs.rank;
   for (const g of ['normal', 'high', 'top']) for (const k of ['fix', 'hold']) need(isNum(rk?.[g]?.[k]) && rk[g][k] >= 500, `timingMs.rank.${g}.${k} は 500 以上の数値です`);
   for (const k of ['readBase', 'readPerChar']) need(isNum(rk?.[k]) && rk[k] >= 0, `timingMs.rank.${k} は 0 以上の数値です`);
   for (const [g, k] of [['start', 'drop'], ['finale', 'lift']]) { const t = c.timingMs[g]?.[k]; need(Array.isArray(t) && t.length === 2 && t.every(isNum) && t[0] >= 0 && t[1] > t[0], `timingMs.${g}.${k} は [始まり, 終わり] です`); }
-  for (const k of ['panelIn', 'music']) need(isNum(c.timingMs.finale?.[k]) && c.timingMs.finale[k] >= 0, `timingMs.finale.${k} は 0 以上の数値です`);
+  for (const k of ['music']) need(isNum(c.timingMs.finale?.[k]) && c.timingMs.finale[k] >= 0, `timingMs.finale.${k} は 0 以上の数値です`);
   for (const k of ['ledTitle', 'ledMessage', 'ledName']) need(/^#[0-9a-f]{6}$/i.test(c.style[k]), `style.${k} は #RRGGBB の形で指定してください`);
   for (const k of [...TEXT_KEYS, ...Object.values(NEWS_KEYS)]) {
     const l = c.limits[k];

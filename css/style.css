@@ -1,5 +1,5 @@
 :root{
-  --gold:#FFD369;--text:#fff;--panel:#070F1F;--button:#10733B;--ice:#b9ffc6;
+  --gold:#FFD369;--text:#fff;--button:#10733B;--ice:#b9ffc6;
   --display:serif;--body:sans-serif;
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
   --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
@@ -61,24 +61,12 @@ button{cursor:pointer;background:none;border:0;touch-action:manipulation}
 #langMenu [aria-current=true]{background:#9fdcff26}
 #previewBack{position:absolute;z-index:7;top:calc(12px + var(--st));left:calc(12px + var(--sl));min-height:44px;padding:0 20px;border-radius:22px;background:#071226cc;border:1px solid #ffffff55;font-weight:700}
 
-/* 作成パネル */
-#panel{position:absolute;z-index:5;left:0;right:0;bottom:var(--kb,0px);
-  padding:clamp(6px,1.500vh,16px) calc(16px + var(--sr)) calc(clamp(8px,1.700vh,18px) + var(--sb)) calc(16px + var(--sl));
-  background:color-mix(in srgb,var(--panel) 86%,transparent);border-radius:26px 26px 0 0;border-top:1px solid #ffffff24;
-  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(1px,.500vh,6px);transform:translateY(105%)}
-/* 案内文は、名前の入力欄の幅に収めて中央に置く */
-#panel .who{flex:3.600 1 0;min-width:0;container-type:inline-size;display:flex;flex-direction:column;gap:clamp(4px,.800vh,8px)}
-#createPrompt{font-weight:700;text-align:center;line-height:1.35;font-size:clamp(15px,2.200vh,20px);font-size:min(clamp(15px,2.200vh,20px),5.900cqw)}
-#panel .row{display:flex;align-items:flex-end;gap:10px;width:min(100%,680px)}
-#newSender{width:100%;min-width:0;height:46px;border-radius:14px;border:2px solid #fff;background:#fff;color:#14213a;padding:0 14px}
-#newSender::placeholder{color:#5c6779}
-@media(max-width:480px){#newSender::placeholder{font-size:min(14px,3.500vw)}#panel #newSender{padding:0 11px}#panel #createBtn{padding:0 9px;font-size:15px}#panel .row{gap:8px}}
-#createBtn{flex:1 0 auto;min-width:0;height:46px;padding:0 12px;border-radius:14px;background:var(--button);font-weight:700;box-shadow:inset 0 1px #ffffff40,0 3px 12px #0006}
+/* 入力フォームの入口。ドラムのバスドラに重ねた、見えない丸いボタン */
+#drumBtn{position:absolute;z-index:4;left:0;top:0;transform:translate(-50%,-50%);border-radius:50%;cursor:pointer;transition:box-shadow .2s}
+@media(hover:hover){#drumBtn:hover{box-shadow:0 0 0 3px #ffe08ad0,0 0 26px 6px #ffd36990}}
+
 .err{color:#ffb8b0;font-size:14px;font-weight:600}
 .err:empty{display:none}
-@media(max-width:330px){#panel .row{flex-direction:column;align-items:stretch}#panel .who,#createBtn{flex:none;width:100%}}
-@media(max-height:460px){#panel{border-radius:18px 18px 0 0}#newSender,#createBtn{height:44px}}
 
 /* 編集 */
 #editor{position:fixed;z-index:20;left:0;right:0;top:0;height:var(--vvh,100%);overflow-y:auto;background:#04110aee;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);overscroll-behavior:contain}
