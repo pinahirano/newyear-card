@@ -39,6 +39,9 @@ export class Board {
   /** 途中のタップで、すぐに確定させる */
   finish() { for (const c of this.rows[this.active]?.cells ?? []) { c.at = []; c.settle = 0; } this.dirty = true; }
 
+  /** 発表が全部終わった。最後の行の明るさも戻す */
+  end() { this.finish(); this.active = -1; this.dirty = true; }
+
   /** 途中を見せずに、まとめて出す */
   show(items) { for (const it of items) { this.start(it, 1, { quiet: true }); this.finish(); } this.quiet = false; }
 
@@ -81,8 +84,8 @@ export class Board {
     const { g } = this, r = this.rows[i], y = rowY(i), now = i === this.active, gold = i === 0 || i === ROWS - 1;
     g.fillStyle = '#090a12'; g.fillRect(0, y - (PITCH - CH) / 2, W, PITCH);
     if (now) { const q = g.createLinearGradient(0, 0, W, 0); q.addColorStop(0, '#ffcf4a70'); q.addColorStop(1, '#ffcf4a24'); g.fillStyle = q; g.fillRect(8, y - 3, W - 16, CH + 6); }
-    // 順位。発表した行は明るくする
-    g.globalAlpha = r.on ? 1 : 0.42; g.textBaseline = 'middle'; g.fillStyle = this.style.boardRank; g.textAlign = 'right'; g.font = `800 78px ${this.style.boardFont}`; g.fillText(String(i + 1), 126, y + CH / 2 + 4, 104);
+    // 順位。発表中の行だけ明るくし、終わったら元の暗さに戻す
+    g.globalAlpha = now ? 1 : 0.42; g.textBaseline = 'middle'; g.fillStyle = this.style.boardRank; g.textAlign = 'right'; g.font = `800 78px ${this.style.boardFont}`; g.fillText(String(i + 1), 126, y + CH / 2 + 4, 104);
     g.fillStyle = this.style.boardText; g.textAlign = 'left'; g.font = `700 40px ${this.style.boardFont}`; g.fillText('位', 134, y + CH / 2 + 16); g.globalAlpha = 1;
     const all = r.cells.length, wide = CW * tight(all);
     r.cells.forEach((c, n) => {
