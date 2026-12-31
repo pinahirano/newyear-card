@@ -28,9 +28,20 @@ export const STAIRS = { x: 5.45, w: 11, n: 10, front: 0.9 };
 export const PASS = { STRIDE: 3.4, SPIN: 1000, LEAP: 2.84, LEAP_MS: 1700, RISE: 2.7, SIZE: 1.12, LANE: 1.9 };
 /** half: 画面の外までの横の距離 */
 function passBy(half, dip) { const { STRIDE, SPIN, LEAP, LEAP_MS, SIZE } = PASS, turns = Math.max(0.5, (half / SIZE - LEAP / 2) / STRIDE), lead = 800; return { turns, dip, lead, ms: lead * 2 + turns * 2 * SPIN + LEAP_MS }; }
-/** 4足歩行ロボットの、1秒に進む距離、ヒューマノイドより遅れて出るミリ秒、体の大きさ */
-export const WALK = { SPEED: 1.9, AFTER: 1500, SIZE: 1.15 };
-function passes(half, dip) { const run = passBy(half, dip), dog = { half, from: run.lead + WALK.AFTER, ms: ((half * 2) / WALK.SPEED) * 1000 }; return { run: { ...run, end: Math.max(run.ms, dog.from + dog.ms + run.lead) }, dog }; }
+/** 4足歩行ロボットの大きさ、1秒に進む距離（FLOOR 手前の床、CLIMB 階段、BACK 奥の段）、床と奥の段の通り道の奥行き、曲がり角の丸み */
+export const WALK = { SIZE: 1.15, FLOOR: 2.8, CLIMB: 1.8, BACK: 2.2, FRONT_Z: 1.6, BACK_Z: -5.5, TURN: 0.95 };
+/** 4足歩行ロボットの道筋。X: 階段を登る横の位置。等間隔の点と、そこを通る時刻を持つ */
+function dogTrail(half, X) {
+  const { FLOOR, CLIMB, BACK, FRONT_Z, BACK_Z, TURN: r } = WALK, raw = [[-half - 0.3, FRONT_Z]], arc = (cx, cz, a, b) => { for (let i = 0; i <= 16; i++) { const t = lerp(a, b, i / 16) * Math.PI; raw.push([cx + Math.cos(t) * r, cz + Math.sin(t) * r]); } };
+  arc(-X - r, FRONT_Z - r, 0.5, 0); arc(-X + r, BACK_Z + r, 1, 1.5); arc(X - r, BACK_Z + r, 1.5, 2); arc(X + r, FRONT_Z - r, 1, 0.5); raw.push([half + 0.3, FRONT_Z]);
+  const pts = [], gap = 0.05; let left = 0; for (let i = 1; i < raw.length; i++) { const [a, b] = [raw[i - 1], raw[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); let d = left; for (; d < l; d += gap) pts.push([lerp(a[0], b[0], d / l), lerp(a[1], b[1], d / l)]); left = d - l; }
+  // 速さは場所ごとに決め、境目では前後の点で平均してなめらかに変える
+  const pace = pts.map(([, z]) => (z > STAIRS.front + 0.3 ? FLOOR : z > RISER.z ? CLIMB : BACK)), time = [0]; for (let i = 1; i < pts.length; i++) { let v = 0; for (let k = -14; k <= 14; k++) v += pace[clamp(i + k, 0, pts.length - 1)] / 29; time.push(time[i - 1] + (gap / v) * 1000); }
+  const find = (t) => { let a = 0, b = time.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (time[m] <= t) a = m; else b = m; } return a; }, when = (ok) => time[pts.findIndex(ok)], b0 = when(([x, z]) => z < RISER.z), b1 = time[pts.findLastIndex(([x, z]) => z < RISER.z)];
+  return Object.assign(pts, { gap, total: (pts.length - 1) * gap, find, dist: (t, i) => (i + clamp((t - time[i]) / (time[i + 1] - time[i]))) * gap, ms: time.at(-1), waves: [lerp(b0, b1, 0.26), lerp(b0, b1, 0.74)], down: b1 });
+}
+/** run.back: ロボットが階段を下り始める時刻。足元が入るように、もう一度カメラを下げる */
+function passes(half, dip, X) { const run = passBy(half, dip), trail = dogTrail(half, X), dog = { from: run.lead, ms: trail.ms, trail }; return { run: { ...run, back: dog.from + trail.down, end: Math.max(run.ms, dog.from + dog.ms + 900) }, dog }; }
 /** 画面の縦横比に合わせた、パネルの置き場所と3つの構図。h はパネルの面で画面に入る高さ。 */
 export function solveSet(asp) {
   const narrow = asp < 1, board = { x: 0, y: narrow ? 7.7 : 7.0 };
@@ -44,8 +55,8 @@ export function solveSet(asp) {
     narrow, board, kit: narrow ? 2.1 : 6.81, chorus: narrow ? -3.6 : CHORUS.x, lift: Math.max(wideY + wideH * 0.56, wideY + 1 + finalH / 2) - bottom + 0.5,      // これだけ上げると画面の外に隠れる
     conga: narrow ? 4.6 : 9.08,      // ドラムの外側
     // ヒューマノイドの通り道。turns: 中央の空中回転の前後に、手をつくバック転を何回転するか / dip: 足元が入るようにカメラを下げる量 / lead: カメラが下がる時間
-    // dog: その後を歩く4足歩行ロボット。from: 歩き始め / half: 画面の外までの距離 / run.end: どちらも通り終えてカメラが戻るまで
-    ...passes((finalH * asp) / 2 / near + 1.8, Math.max(0, finalY - (finalH / 2 - 0.5) / near)),
+    // dog: 同時に現れる4足歩行ロボット。from: 歩き始め / trail: 道筋 / run.end: どちらも通り終えてカメラが戻るまで
+    ...passes((finalH * asp) / 2 / near + 1.8, Math.max(0, finalY - (finalH / 2 - 0.5) / near), narrow ? 5.8 : 7.1),
     // 羊の入場。edge: 奥行き z で、体が画面の外に隠れる横の位置 / enter: 手前の床が入るようにカメラを下げる量
     edge: (z) => { const D = (wideH * 1.12) / TAN2; return (wideH * 0.56 * asp * (D - (z - BOARD.z))) / D + 1.1; }, enter: Math.max(0, wideY - (wideH / 2 - 0.45) * (1 - (7.7 * TAN2) / wideH)),
     wide: { x: 0, y: wideY, h: wideH },
@@ -80,8 +91,8 @@ export function cameraPose(set, v, tm) {
   const live = v.skipZoom ? 0 : smooth(S, st.zoomEnd, st.first + 800);
   p = { ...p, h: p.h * (1 + live * (0.008 * Math.sin(now * 0.0006) - (F >= 0 ? 0.022 * smooth(F, 0, 90) * (1 - smooth(F, 90, 900)) : 0))) };
   if (G < 0) return p;
-  const q = mix(p, set.final, smoother(G, 0, fi.pullBack)), { dip, lead, end } = set.run;
-  return v.run >= 0 ? { ...q, y: q.y - dip * smoother(v.run, 0, lead) * (1 - smoother(v.run, end - lead, end)) } : q;
+  const q = mix(p, set.final, smoother(G, 0, fi.pullBack)), { dip, lead, ms, back, end } = set.run, low = Math.max(smoother(v.run, 0, lead) * (1 - smoother(v.run, ms - lead, ms)), smoother(v.run, back, back + 1600) * (1 - smoother(v.run, end - 1000, end)));
+  return v.run >= 0 ? { ...q, y: q.y - dip * low } : q;
 }
 /** パネルを定位置からどれだけ上げておくか。天井から下りてきて、発表が終わると上がって消える。発表がないときは出さない。 */
 export function boardLift(set, v, tm) {

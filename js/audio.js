@@ -114,6 +114,11 @@ export class CardAudio {
     const t = this.track; if (!this.bgm || !t?.bpm) return now / 500;
     const p = Math.max(0, this.ctx.currentTime - this.musicAt - t.startSec); return ((t.startSec + (p % this.loopLen) - (t.beatSec || 0)) * t.bpm) / 60;
   }
+  /** ギターソロの区間（曲の solos、秒）にいる度合い 0〜1 */
+  solo() {
+    const t = this.track; if (!this.bgm || !t?.solos) return 0; const p = t.startSec + (Math.max(0, this.ctx.currentTime - this.musicAt - t.startSec) % this.loopLen);
+    return Math.max(0, ...t.solos.map(([a, b]) => Math.min(1, Math.max(0, Math.min((p - a) / 0.35 + 0.5, (b - p) / 0.35 + 0.5)))));
+  }
   /** BGM の音量。曲に volume があればそれを使う */
   get level() { return (this.track?.volume ?? this.s.volume) * (this.ducked ? this.s.duck : 1); }
 

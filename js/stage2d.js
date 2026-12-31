@@ -3,6 +3,7 @@ import { BOARD, CHORUS, PASS, WALK, guitarBody, PIANO, pianoOutline, RISER, RING
 import { HIP, foot, playing, walkAt } from './entrance.js';
 import { morphAt, robotAt } from './robot.js';
 import { dogAt } from './dog.js';
+import { soloAt } from './solo.js';
 import { satelliteAt, satelliteCanvas } from './satellite.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
@@ -72,8 +73,8 @@ export class Stage2D {
     const hop = (b) => Math.abs(Math.sin(Math.PI * b));
     player('piano', P(-0.98, 1.0, RING.z), { bow: '#ffcf4a', side: 1, feet: [[0.32, -0.42], [0.42, -0.38]], hands: [[0.66, 0.26 + 0.12 * hop(bt)], [0.7, 0.26 + 0.12 * hop(bt + 0.5)]] });
     const electric = (px, py, tilt, color, k, long) => (at, s) => { const [x, y] = at(px, py); g.save(); g.translate(x, y); g.rotate(-tilt); g.scale(s, -s); g.fillStyle = color; g.save(); g.scale(k, k); g.beginPath(); guitarBody(g); g.fill(); g.restore(); const bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(x - W / 2, y - H / 2, W, H); }; bar(0.075 + long / 2, 0, long, 0.08, '#e3b878'); bar(0.16 + long, 0.015, 0.2 * k, 0.13, color); for (const x of [0, -0.14]) bar(x, 0, 0.055, 0.17, '#15110f'); bar(-0.28, 0, 0.05, 0.17, '#e9efec'); g.restore(); };
-    player('guitar', P(-2.9, 0.92, RING.z), { bow: '#1fae4b', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.1, 0.32 + 0.1 * Math.cos(6.283 * bt)], [0.52, 0.5]], prop: electric(-0.08, 0.3, 0.34, '#12a844', 1, 0.95) });
-    player('bass', P(3.12, 0.92, -2.0), { bow: '#16161a', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.12, 0.27 + 0.07 * hop(bt)], [0.48, 0.68]], prop: electric(-0.1, 0.28, 0.6, '#0a0a0c', 1.12, 1.24) });
+    const q = v.solo, lead = soloAt(bt), tilt = 0.34 + 0.5 * q * lead.arch, held = lerp(0.64, lead.fret, q); player('guitar', P(-2.9, 0.92, RING.z), { bow: '#1fae4b', feet: [[-0.18 - 0.08 * q, -0.4], [0.18 + 0.08 * q, -0.4]], hands: [[-0.1, 0.32 + lerp(0.1 * Math.cos(6.283 * bt), 0.05 * lead.pick, q)], [-0.08 + held * Math.cos(tilt), 0.29 + held * Math.sin(tilt) + 0.05 * q * lead.bend]], prop: electric(-0.08, 0.3, tilt, '#12a844', 1, 0.95) });
+    player('bass', P(3.12, 0.92, -2.0), { bow: '#a8683c', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.12, 0.27 + 0.07 * hop(bt)], [0.48, 0.68]], prop: electric(-0.1, 0.28, 0.6, '#c08050', 1.12, 1.24) });
     // コーラス。1匹ずつ、譜面台の後ろで、スタンドマイクに向かって歌う
     for (const [i, bow] of ['#ff8fb8', '#ffa53a', '#b48cff'].entries()) {
       const x = sets.chorus + (i - 1) * CHORUS.gap, w = 0.08 * Math.sin((Math.PI * bt) / 2), y = RISER.y, z = -6.6;
@@ -99,12 +100,13 @@ export class Stage2D {
       this.board.draw(v.B); const fw = BOARD.faceW * o.s, fh = (fw * BH) / BW; g.drawImage(this.board.canvas, o.x - fw / 2, o.y - fh / 2, fw, fh); const dim = 0.5 * (1 - lit); if (dim > 0) { g.fillStyle = `rgba(1,8,4,${dim})`; g.fillRect(o.x - fw / 2, o.y - fh / 2, fw, fh); }
       const X = BOARD.w / 2 - 0.19, Y = BOARD.h / 2 - 0.19; for (let i = 0; i < 34; i++) { const x = lerp(-X, X, i / 33); dot(P(x + sets.board.x, by + Y, BOARD.z), 0.055, i); dot(P(x + sets.board.x, by - Y, BOARD.z), 0.055, -i); } for (let i = 1; i < 17; i++) { const y = lerp(-Y, Y, i / 17); dot(P(sets.board.x - X, by + y, BOARD.z), 0.055, i); dot(P(sets.board.x + X, by + y, BOARD.z), 0.055, -i); }
     }
-    // ヒューマノイドの後を歩く4足歩行ロボット
+    // 4足歩行ロボット
     const dog = dogAt(v.run, sets); if (dog) {
-      const K = WALK.SIZE, J = (p, z = 0) => P(dog.x + p[0] * K, p[1] * K, PASS.LANE + z), line = (pts, r, c, z) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = J(p, z); g.lineWidth = r * K * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c, z) => { const q = J(p, z); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * K * q.s, 0, 7); g.fill(); };
-      const leg = (l) => { const z = l.near ? 0.22 : -0.22; line([l.hip, l.knee, l.foot], 0.12, l.near ? '#f1f5f3' : '#aebbb5', z); for (const p of [l.hip, l.knee, l.foot]) disc(p, 0.065, '#23282c', z); }, at = (x, y) => [x * Math.cos(dog.pitch) - y * Math.sin(dog.pitch), dog.y + y * Math.cos(dog.pitch) + x * Math.sin(dog.pitch)];
-      dog.legs.filter((l) => !l.near).forEach(leg); line([at(-0.55, 0.1), at(-0.68, 0.38)], 0.03, '#23282c'); disc(at(-0.68, 0.38), 0.04, '#7dffd8'); line([at(-0.43, -0.05), at(0.43, -0.05)], 0.26, '#23282c'); line([at(-0.4, 0.04), at(0.4, 0.04)], 0.27, '#f1f5f3'); line([at(0.5, 0.06), at(0.68, 0.22)], 0.13, '#23282c');
-      const hx = 0.74 - 0.05 * dog.wave; disc(at(hx, 0.25), 0.16, '#f1f5f3'); disc(at(hx + 0.07 - 0.05 * dog.wave, 0.25), 0.105, '#050a0c'); for (const d of [-0.035, 0.045]) disc(at(hx + 0.08 - 0.05 * dog.wave + d, 0.265), 0.022, '#7dffd8'); dog.legs.filter((l) => l.near).forEach(leg);
+      const K = WALK.SIZE, line = (pts, r, c) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = P(...p); g.lineWidth = r * K * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c) => { const q = P(...p); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * K * q.s, 0, 7); g.fill(); };
+      const cp = Math.cos(dog.pitch), sp = Math.sin(dog.pitch), at = (f, u, r = 0) => { const a = (f * cp - u * sp) * K; return [dog.x + dog.fx * a - dog.fz * r, dog.y + (u * cp + f * sp) * K, dog.z + dog.fz * a + dog.fx * r]; }, back = dog.fz < -0.5;
+      const leg = (l) => { line([l.hip, l.knee, l.foot], 0.12, '#dfe7e3'); for (const p of [l.hip, l.knee, l.foot]) disc(p, 0.065, '#23282c'); }, legs = [...dog.legs].sort((a, b) => a.hip[2] - b.hip[2]);
+      const head = () => { const h = at(0.74, 0.25), turn = Math.max(dog.wave, clamp(dog.fz)), e = [h[0] + dog.fx * 0.08 * (1 - turn), h[1], h[2]]; disc(h, 0.16, '#f1f5f3'); if (!back) { disc(e, 0.105, '#050a0c'); for (const d of [-0.045, 0.045]) disc([e[0] + d, e[1] + 0.015, e[2]], 0.022, '#7dffd8'); } };
+      if (back) head(); legs.slice(0, 2).forEach(leg); line([at(-0.55, 0.1), at(-0.68, 0.38)], 0.03, '#23282c'); disc(at(-0.68, 0.38), 0.04, '#7dffd8'); line([at(-0.43, -0.05), at(0.43, -0.05)], 0.26, '#23282c'); line([at(-0.4, 0.04), at(0.4, 0.04)], 0.27, '#f1f5f3'); if (!back) { line([at(0.5, 0.06), at(0.68, 0.22)], 0.13, '#23282c'); head(); } legs.slice(2).forEach(leg);
     }
     // 手前を通り過ぎるヒューマノイド
     const bot = robotAt(v.run, sets); if (bot) {

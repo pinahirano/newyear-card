@@ -140,7 +140,8 @@
         "loopSec": 216.3,
         "volume": 0.78,
         "bpm": 170,
-        "beatSec": 0.121
+        "beatSec": 0.121,
+        "solos": [[115.9, 138.4]]
       },
       {
         "id": "studio",

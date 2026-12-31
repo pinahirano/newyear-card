@@ -71,6 +71,7 @@ export function validateConfig(c) {
       need(isObj(t.label), `曲 "${t.id}" の label がありません`);
       need(t.src === null || isLocalPath(t.src), `曲 "${t.id}" の src は同じサイト内の相対パスです`);
       need(isNum(t.startSec) && t.startSec >= 0, `曲 "${t.id}" の startSec は 0 以上です`);
+      need(t.solos === undefined || (Array.isArray(t.solos) && t.solos.every((s) => Array.isArray(s) && s.length === 2 && s.every(isNum) && s[0] >= 0 && s[1] > s[0])), `曲 "${t.id}" の solos は [始まり, 終わり]（秒）の並びです`);
     });
   }
   if (need(isObj(a.effects), 'audio.effects がありません')) {

@@ -37,22 +37,24 @@ export class Robot {
   }
 }
 
-/** ヒューマノイドの後を歩く、4足歩行ロボット。頭の向きは +x、客席側は +z */
+/** 4足歩行ロボット。胴の頭の向きは +x。関節は舞台の座標で受け取る */
 export class Dog {
   constructor() {
-    const G = this.group = new THREE.Group(); G.visible = false; G.position.z = PASS.LANE; G.scale.setScalar(WALK.SIZE); this.movers = [G];
+    const G = this.group = new THREE.Group(); G.visible = false; G.scale.setScalar(WALK.SIZE); this.movers = [G];
     const node = (to = G) => { const g = new THREE.Group(); to.add(g); this.movers.push(g); return g; }, side = (m) => { m.rotation.z = Math.PI / 2; return m; };
     const B = this.body = node(); side(put(B, new THREE.CapsuleGeometry(0.17, 0.78, 6, 18), shell, 0, 0.04, 0, [0.82, 1, 1])); side(put(B, new THREE.CapsuleGeometry(0.13, 0.86, 5, 14), joint, 0, -0.05, 0)); put(B, new THREE.BoxGeometry(0.42, 0.05, 0.2), joint, -0.05, 0.185, 0);
     for (const x of [-0.18, 0, 0.18]) put(B, ball, light, x, 0.05, 0.168, [0.045, 0.018, 0.012]);
     side(put(B, new THREE.CapsuleGeometry(0.075, 0.16, 5, 12), joint, 0.6, 0.12, 0)).rotation.z = -0.9; put(B, new THREE.CylinderGeometry(0.012, 0.018, 0.34, 8), joint, -0.6, 0.24, 0).rotation.z = 0.5; put(B, ball, light, -0.685, 0.395, 0, [0.035, 0.035, 0.035]);
     const H = this.head = node(B); H.position.set(0.7, 0.24, 0); side(put(H, new THREE.CapsuleGeometry(0.13, 0.14, 6, 18), shell, 0.06, 0, 0, [0.92, 1, 1.12])); put(H, ball, visor, 0.17, 0.005, 0, [0.1, 0.095, 0.125]); for (const s of [-1, 1]) { put(H, ball, light, 0.258, 0.02, s * 0.05, [0.014, 0.028, 0.024]); put(H, new THREE.CapsuleGeometry(0.028, 0.09, 4, 10), joint, -0.03, 0.15, s * 0.09).rotation.z = 0.25; }
+    const LEN = DOG.bone / WALK.SIZE; this.a = new THREE.Vector3(0, 1, 0); this.d = new THREE.Vector3();
     const bone = (r, len) => { const g = node(); put(g, new THREE.CapsuleGeometry(r, len - r * 1.6, 5, 14), shell, 0, len / 2, 0); put(g, ball, joint, 0, 0, 0, [r * 1.25, r * 1.25, r * 1.25]); return g; };
-    this.legs = [0, 1, 2, 3].map(() => { const foot = node(); put(foot, ball, joint, 0, 0.045, 0, [0.065, 0.055, 0.065]); return { thigh: bone(0.072, DOG.bone), shin: bone(0.05, DOG.bone), foot }; });
+    this.legs = [0, 1, 2, 3].map(() => { const foot = node(); put(foot, ball, joint, 0, 0.045, 0, [0.065, 0.055, 0.065]); return { thigh: bone(0.072, LEN), shin: bone(0.05, LEN), foot }; });
   }
   update(run, set) {
-    const p = dogAt(run, set); this.group.visible = !!p; if (!p) return; this.group.position.x = p.x;
-    const link = (g, a, b, z) => { g.position.set(a[0], a[1], z); g.rotation.z = -Math.atan2(b[0] - a[0], b[1] - a[1]); };
-    this.body.position.y = p.y; this.body.rotation.z = p.pitch; this.head.rotation.set(0, -0.35 - 0.75 * p.wave, p.nod + 0.12 * p.wave, 'YXZ');      // 手を振る間は客席を見る
-    p.legs.forEach((l, i) => { const g = this.legs[i], z = l.near ? 0.22 : -0.22; link(g.thigh, l.hip, l.knee, z); link(g.shin, l.knee, l.foot, z); g.foot.position.set(l.foot[0], l.foot[1], z); });
+    const p = dogAt(run, set); this.group.visible = !!p; if (!p) return; const k = WALK.SIZE, a = this.a, d = this.d;
+    const link = (g, from, to) => { g.position.set(...from).divideScalar(k); g.quaternion.setFromUnitVectors(a, d.set(to[0] - from[0], to[1] - from[1], to[2] - from[2]).normalize()); };
+    // 向き、傾きの順に回す。手を振る間は客席を見る
+    this.body.position.set(p.x, p.y, p.z).divideScalar(k); this.body.rotation.set(0, p.yaw, p.pitch, 'YZX'); this.head.rotation.set(0, -0.2 - 0.9 * p.wave, p.nod + 0.12 * p.wave - 0.6 * p.pitch * (1 - p.wave), 'YZX');
+    p.legs.forEach((l, i) => { const g = this.legs[i]; link(g.thigh, l.hip, l.knee); link(g.shin, l.knee, l.foot); g.foot.position.set(...l.foot).divideScalar(k); });
   }
 }
