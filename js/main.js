@@ -210,16 +210,18 @@ function applyText() {
   set(ui.introLine, card.introLine); set(ui.startBtn, c.startButton); set(ui.skipBtn, c.skipButton); ui.tapNext.setAttribute('aria-label', c.nextAction);
   set(ui.message, say(card.message)); set(ui.title, card.title); set(ui.signatureText, fill(c.signature, v));
   set(ui.previewBack, c.back); ui.drumBtn.setAttribute('aria-label', c.openForm);
-  const many = Object.keys(config.copy).length > 1; ui.langBtn.disabled = !many;
-  if (many) { ui.langBtn.setAttribute('aria-label', c.language); ui.langBtn.removeAttribute('aria-hidden'); } else ui.langBtn.setAttribute('aria-hidden', 'true');
+  // 地球のボタン: 言葉が1つだけなら、入力フォームを開く。2つ以上なら、言葉を選ぶ
+  const many = Object.keys(config.copy).length > 1, form = !many && config.sharing.enabled; ui.langBtn.disabled = !many && !form; if (form) ui.langBtn.title = c.openForm; else ui.langBtn.removeAttribute('title');
+  for (const a of ['aria-haspopup', 'aria-expanded']) if (many) ui.langBtn.setAttribute(a, a === 'aria-haspopup' ? 'true' : String(!ui.langMenu.hidden)); else ui.langBtn.removeAttribute(a);
+  if (many || form) { ui.langBtn.setAttribute('aria-label', many ? c.language : c.openForm); ui.langBtn.removeAttribute('aria-hidden'); } else ui.langBtn.setAttribute('aria-hidden', 'true');
   ui.langMenu.replaceChildren(...Object.entries(config.copy).map(([id, d]) => {
     const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = d.localeName; b.lang = id; b.setAttribute('aria-current', String(id === locale));
     b.addEventListener('click', () => { locale = id; closeLang(); applyText(); layout(); ui.langBtn.focus(); }); li.append(b); return li;
   }));
   stage.setSign(card.newsTitle); paintAudio();
 }
-function closeLang() { ui.langMenu.hidden = true; ui.langBtn.setAttribute('aria-expanded', 'false'); }
-ui.langBtn.addEventListener('click', () => { const o = ui.langMenu.hidden; ui.langMenu.hidden = !o; ui.langBtn.setAttribute('aria-expanded', String(o)); });
+function closeLang() { ui.langMenu.hidden = true; if (ui.langBtn.hasAttribute('aria-expanded')) ui.langBtn.setAttribute('aria-expanded', 'false'); }
+ui.langBtn.addEventListener('click', () => { if (Object.keys(config.copy).length < 2) { openForm(true); return; } const o = ui.langMenu.hidden; ui.langMenu.hidden = !o; ui.langBtn.setAttribute('aria-expanded', String(o)); });
 
 /* ---------- 配置 ---------- */
 const probe = document.createElement('div');
@@ -315,19 +317,21 @@ for (const type of ['touchend', 'pointerup']) document.addEventListener(type, (e
 function toast(text) { ui.toast.textContent = text; ui.toast.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => ui.toast.classList.remove('show'), 5000); }
 
 /* ---------- 作成と編集 ---------- */
-let previewed = false;
+let previewed = false, fromStart = false;      // fromStart: 最初の画面から開いた。閉じたら最初の画面へ戻る
 function editorBack() { audio.close(); previewed = true; editor.load(draft); ui.app.inert = true; editor.show(); }
 const editor = new Editor(config, {
   copy, locale: () => locale,
   onPreview: (d) => { draft = d; previewed = true; editor.hide(); ui.app.inert = false; open(draft, { asPreview: true }); ui.previewBack.focus({ preventScroll: true }); usedKeyboard = false; },
-  onClose: () => { editor.hide(); ui.app.inert = false; if (previewed) { previewed = false; open(received, { final: true }); } if (usedKeyboard) ui.drumBtn.focus({ preventScroll: true }); },
+  onClose: () => { editor.hide(); ui.app.inert = false; if (previewed) { previewed = false; open(received, { final: !fromStart }); } if (usedKeyboard) (fromStart ? ui.langBtn : ui.drumBtn).focus({ preventScroll: true }); fromStart = false; },
 });
-ui.drumBtn.addEventListener('click', () => {
+function openForm(start) {
   if (preview) { editorBack(); return; }
+  fromStart = start;
   // 表示中のカードをもとに、次の1枚を作る。受取人と贈り主は引き継がない
-  // 音楽は止める。前の画面へ戻ると、完成画面を開き直して音楽も始める
+  // 音楽は止める。戻ると、バスドラから開いたときは完成画面を開き直して音楽も始め、地球のボタンから開いたときは最初の画面を出す
   audio.close(); previewed = true; editor.load({ ...card, recipient: '', sender: '' }, { offer: true }); ui.app.inert = true; editor.show();
-});
+}
+ui.drumBtn.addEventListener('click', () => openForm(false));
 ui.previewBack.addEventListener('click', editorBack);
 
 /* ---------- 起動 ---------- */
