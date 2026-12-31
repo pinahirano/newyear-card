@@ -37,5 +37,6 @@ export function walkAt(who, S, set, tm, calm) {
 }
 /** 片足（i = 0, 1）の前後と高さ。着地している間は、進んだ分だけ後ろへ動くので床を滑らない */
 export function foot(step, i) { const f = (((step + i / 2) % 1) + 1) % 1; return f < 0.5 ? { z: PACE * (0.25 - f), y: 0 } : { z: PACE * (f - 0.75), y: Math.sin((f - 0.5) * 2 * Math.PI) }; }
-/** 演奏の始まり具合 0〜1。0 の間は楽器を構えて待つ */
-export const playing = (S, tm, calm) => (calm ? 0 : smooth(S, tm.start.music, tm.start.music + 250));
+/** 演奏の始まり具合 0〜1。0 の間は楽器を構えて待つ。音楽と同時に始めるのはドラムだけで、ほかの羊は LATE ミリ秒遅れて加わる */
+export const LATE = 1000;
+export const playing = (S, tm, calm, who) => { const t = tm.start.music + (who === 'drum' ? 0 : LATE); return calm ? 0 : smooth(S, t, t + 250); };

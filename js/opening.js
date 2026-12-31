@@ -1,4 +1,4 @@
-// オープニング「謹ガシンネン 2027」。題字の後ろで、緑の光がサーチライトのように動く。
+// オープニング「謹ガ・シンネン 2027」。題字の後ろで、緑の光がサーチライトのように動く。
 // 3D表示でも簡易表示でも、舞台の上に重ねた同じキャンバスへ描く。
 import { clamp, lerp, smooth } from './set.js';
 
@@ -13,7 +13,7 @@ const BOKEH = [[0.18, 0.12, 0.09, '#6fc21c'], [0.78, 0.81, 0.085, '#6fc21c'], [0
 
 export class Opening {
   constructor(canvas, { reduced }) {
-    this.canvas = canvas; this.g = canvas.getContext('2d'); this.reduced = reduced; this.title = new Image(); this.title.src = new URL('../assets/title.png', import.meta.url).href;
+    this.canvas = canvas; this.g = canvas.getContext('2d'); this.reduced = reduced; this.title = new Image(); this.title.src = new URL('../assets/title.png?v=2', import.meta.url).href;
     this.glow = disc([[0, '#ffffff'], [0.05, '#e9ffd8'], [0.13, '#7dff5a'], [0.28, '#1fd42a99'], [0.55, '#0a7a1433'], [1, '#00400000']]);
     this.haze = disc([[0, '#10d21ccc'], [0.35, '#07891188'], [0.7, '#03440822'], [1, '#00200000']]);
     this.soft = BOKEH.map((b) => disc([[0, b[3]], [0.72, b[3]], [1, b[3] + '00']]));
@@ -28,7 +28,7 @@ export class Opening {
   async prepare() { try { await this.title.decode(); } catch { /* 題字を読めないときは文字で描く */ } }
   resize(w, h, dpr) {
     Object.assign(this, { w, h }); this.dpr = Math.min(dpr, 1.5); this.canvas.width = Math.round(w * this.dpr); this.canvas.height = Math.round(h * this.dpr);
-    const a = 1235 / 484, tw = w < h ? w * 0.94 : Math.min(w * 0.74, h * 0.56 * a); this.box = { w: tw, h: tw / a, x: w / 2, y: h * (w < h ? 0.44 : 0.47) };
+    const a = 1289 / 484, tw = w < h ? w * 0.94 : Math.min(w * 0.74, h * 0.56 * a); this.box = { w: tw, h: tw / a, x: w / 2, y: h * (w < h ? 0.44 : 0.47) };
   }
   /** 上の宛名と下の案内の間に題字を収める（低い横長の画面では縮める） */
   fit(top, bottom) {
@@ -62,7 +62,7 @@ export class Opening {
     if (hit) put(this.haze, box.x, box.y, W * 1.3, H * 1.6, hit * 0.7);
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = come;
     if (this.title.naturalWidth) g.drawImage(this.title, box.x - W / 2, box.y - H / 2, W, H);
-    else { g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic 900 ${W * 0.15}px sans-serif`; g.fillText('謹ガシンネン', box.x, box.y - H * 0.2, W); g.fillText('2027', box.x, box.y + H * 0.28, W); }
+    else { g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic 900 ${W * 0.15}px sans-serif`; g.fillText('謹ガ・シンネン', box.x, box.y - H * 0.2, W); g.fillText('2027', box.x, box.y + H * 0.28, W); }
     g.globalAlpha = 1; return S >= st.reveal - 200;
   }
 }

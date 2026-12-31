@@ -63,10 +63,10 @@ export class Stage2D {
       poly([[-0.24, f + 1.01, back + 0.13], [0.09, f + 1.01, back + 0.13], [0.09, f + 1.01, back + wide - 0.13], [-0.24, f + 1.01, back + wide - 0.13]], '#f8f6ec'); beam(-0.28, x0, f + 0.84, f + 1.0, back + wide, ink);
       beam(-1.03, -0.49, f + 0.46, f + 0.57, back + wide / 2, ink); for (const x of [-1.0, -0.57]) beam(x, x + 0.05, f, f + 0.48, back + wide / 2, ink); }
     // 羊の楽団
-    const metal = morphAt(v.run, sets) >= 0.5, bt = playing(S, tm, calm) ? v.beat : 0.5;
+    const metal = morphAt(v.run, sets) >= 0.5, bt = playing(S, tm, calm) ? v.beat : 0.5, dt = playing(S, tm, calm, 'drum') ? v.beat : 0.5;
     /** 定位置に着くまでは歩く姿、着いたら q の位置で演奏する姿を描く */
     const player = (who, q, o) => {
-      const m = walkAt(who, S, sets, tm, calm); if (m.settle >= 1) { (metal ? android : sheep)(g, q, { ...o, beat: bt, sing: playing(S, tm, calm) || calm ? o.sing : o.sing && 0.25 }); return; }
+      const m = walkAt(who, S, sets, tm, calm); if (m.settle >= 1) { (metal ? android : sheep)(g, q, { ...o, beat: who === 'drum' ? dt : bt, sing: playing(S, tm, calm) || calm ? o.sing : o.sing && 0.25 }); return; }
       const k = smooth(m.settle), a = P(m.x, m.y + HIP, m.z), across = Math.sin(m.face) * (1 - k), sw = Math.sin(m.step * Math.PI * 2) * (1 - k), mid = (u, w) => [lerp(u[0], w[0], k), lerp(u[1], w[1], k)];
       sheep(g, { x: lerp(a.x, q.x, k), y: lerp(a.y, q.y, k), s: lerp(a.s, q.s, k) }, { ...o, beat: 0.5, sing: o.sing && 0.25, side: lerp(across, o.side ?? 0, k), feet: o.feet.map((f, i) => { const t = foot(m.step, i); return mid([(i ? 0.15 : -0.15) * (1 - Math.abs(across)) + (t.z / 1.35) * across, -0.4 + 0.13 * t.y], f); }), hands: o.prop ? o.hands : o.hands.map((h, i) => mid([(i ? 0.42 : -0.42) + (i ? 0.15 : -0.15) * sw, 0.28], h)) });
     };
@@ -86,7 +86,7 @@ export class Stage2D {
     // コンガ
     { const x = sets.conga, y = RISER.y; player('conga', P(x, y + 0.66, -7.32), { bow: '#e0312f', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.42, 0.5 + 0.18 * hop(bt)], [0.42, 0.5 + 0.18 * hop(bt + 0.5)]] });
       for (const [d, z] of [[-0.58, -6.4], [0.57, -6.7], [0.02, -6.3]]) { poly([[-0.29, 1.15], [0.29, 1.15], [0.33, 0.85], [0.2, 0.1], [-0.2, 0.1], [-0.33, 0.85]].map(([a, b]) => [x + d + a, y + b, z]), '#8f4a1e'); poly([[-0.3, 1.14], [0.3, 1.14], [0.3, 1.24], [-0.3, 1.24]].map(([a, b]) => [x + d + a, y + b, z]), '#f2f0ea'); } }
-    const dq = P(sets.kit, RISER.y + 0.8, -7.4); player('drum', dq, { bow: '#5ab8ff', shades: true, feet: [[-0.24, -0.5], [0.24, -0.5]], hands: [[-0.5, 0.62 + 0.18 * hop(bt)], [0.35, 0.5 + 0.3 * hop((bt + 1) / 2)]] });
+    const dq = P(sets.kit, RISER.y + 0.8, -7.4); player('drum', dq, { bow: '#5ab8ff', shades: true, feet: [[-0.24, -0.5], [0.24, -0.5]], hands: [[-0.5, 0.62 + 0.18 * hop(dt)], [0.35, 0.5 + 0.3 * hop((dt + 1) / 2)]] });
     { const u = dq.s, disc = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(dq.x + x * u, dq.y - y * u, a * u, b * u, 0, 0, 7); g.fill(); }, bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(dq.x + x * u, dq.y - y * u, W * u, H * u); };
       bar(-1.03, 0.9, 0.04, 1.65, '#9fb8a8'); bar(0.99, 0.95, 0.04, 1.7, '#9fb8a8'); disc(-1.01, 0.9, 0.36, 0.06, '#d9b44a'); disc(1.01, 0.96, 0.38, 0.06, '#d9b44a'); for (const [x, y, W, H] of [[-0.5, 0.54, 0.4, 0.24], [0.08, 0.54, 0.44, 0.26], [-1.1, 0.02, 0.5, 0.44], [0.64, 0.02, 0.44, 0.3]]) { bar(x, y, W, H, '#a9cbb8'); disc(x + W / 2, y, W / 2, 0.05, '#f2f0ea'); } disc(0, -0.25, 0.53, 0.53, '#7fa893'); disc(0, -0.25, 0.47, 0.47, '#f2f0ea'); }
     const dot = (q, r, i, n) => { const on = clamp(0.35 + 0.65 * lit * (0.5 + 0.5 * Math.sin(6.28 * (i / 6 - time * 0.75))) + flash * 0.5); g.globalAlpha = on; g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(q.x, q.y, Math.max(1.2, q.s * r), 0, 7); g.fill(); g.globalAlpha = 1; };
