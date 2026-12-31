@@ -1,0 +1,219 @@
+// BGM と効果音。映像の時計には一切影響を与えない。
+import { isLocalPath } from './config.js';
+
+export class CardAudio {
+  constructor(settings, { onChange, onUnavailable }) {
+    this.s = settings;
+    this.onChange = onChange;
+    this.onUnavailable = onUnavailable;
+    this.ctx = null;
+    this.muted = false;
+    this.hidden = false;
+    this.bytes = new Map();     // src -> Promise<ArrayBuffer>
+    this.buffers = new Map();   // src -> Promise<AudioBuffer>
+    this.session = 0;
+    this.live = new Set();
+    this.musicWanted = false;
+    this.musicStarted = false;
+    this.failed = false;
+  }
+
+  /** カードを開くたびに呼ぶ。前の曲と予約済みの音はここで破棄する。 */
+  open(musicId) {
+    this.stop();
+    this.musicWanted = this.musicStarted = this.failed = false;
+    this.ducked = false; this.quiet = false;
+    const s = this.s;
+    const t = s.enabled ? s.tracks.find((x) => x.id === musicId) : null;
+    this.track = t && t.id !== 'silent' && isLocalPath(t.src) ? t : null;
+    this.effects = s.enabled ? Object.fromEntries(Object.entries(s.effects).filter(([, v]) => v && isLocalPath(v.src))) : {};
+    this.available = !!(this.track || Object.keys(this.effects).length);
+    // 取得だけ先に始める（再生はしない。演出も待たせない）
+    if (this.track) this.fetch(this.track.src).catch(() => {});
+    for (const fx of Object.values(this.effects)) this.fetch(fx.src).catch(() => {});
+    if (this.ctx) this.applyRun();
+    this.onChange();
+  }
+
+  fetch(src) {
+    if (!this.bytes.has(src)) {
+      const p = fetch(src).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); });
+      p.catch(() => this.bytes.delete(src));
+      this.bytes.set(src, p);
+    }
+    return this.bytes.get(src);
+  }
+
+  load(src) {
+    if (!this.buffers.has(src)) {
+      const p = this.fetch(src).then((b) => new Promise((ok, no) => {
+        // 古い Safari は Promise を返さないので、コールバックで受け取る
+        this.ctx.decodeAudioData(b.slice(0), ok, (e) => no(e || new Error('decode')))?.catch?.(() => {});
+      }));
+      p.catch((e) => { this.buffers.delete(src); console.warn('音声を読み込めません:', src, e.message); });
+      this.buffers.set(src, p);
+    }
+    return this.buffers.get(src);
+  }
+
+  /** 開始・音声ボタンなどの操作の中で呼び、再生の許可を得る。 */
+  unlock() {
+    if (!this.available) return;
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { this.fail(); return; }
+      this.asMedia();
+      try { this.ctx = new AC(); } catch { this.fail(); return; }
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 1;
+      this.master.connect(this.ctx.destination);
+      this.ctx.onstatechange = () => this.onChange();
+      // すぐに使う短い効果音を先に読み込む
+      for (const fx of Object.values(this.effects)) this.load(fx.src).catch(() => {});
+      if (this.track) this.load(this.track.src).catch(() => {});
+      // 操作の中で無音を1回鳴らし、iPhone の音声出力を開く
+      const s = this.ctx.createBufferSource(); s.buffer = this.ctx.createBuffer(1, 1, 22050); s.connect(this.ctx.destination); s.start();
+    }
+    this.applyRun();
+  }
+
+  /**
+   * iPhone は Web Audio を「着信音」と同じ扱いにするため、消音モードだと鳴らない。
+   * 動画や音楽と同じ扱いに切り替える。切り替え機能のない iOS では、無音の <audio> を流し続けて同じ扱いにする。
+   */
+  asMedia() {
+    if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; return; } catch { /* 次の方法へ */ } }
+    if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) return;
+    const n = 8000, v = new DataView(new ArrayBuffer(44 + n)), str = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+    const el = this.silence = document.createElement('audio');
+    el.loop = true; el.setAttribute('playsinline', ''); el.src = URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
+  }
+
+  /** 端末側の都合で止まった音を、画面に触れたときに再開する。 */
+  revive() { if (this.ctx && !this.running && !this.hidden && !this.muted) this.applyRun(); }
+
+  applyRun() {
+    if (!this.ctx) return;
+    if (this.silence) { if (this.hidden) this.silence.pause(); else this.silence.play()?.catch?.(() => {}); }
+    const p = this.hidden ? this.ctx.suspend() : this.ctx.resume();
+    p?.catch?.(() => {}).then?.(() => this.onChange());
+  }
+
+  get running() { return !!this.ctx && this.ctx.state === 'running'; }
+  /** ボタン表示用: 音が出せる状態か */
+  get on() { return !this.muted && (this.running || !this.ctx); }
+
+  /** BGM の開始の合図（start / board / finale）。 */
+  cue(name) { if (name === this.s.startOn) this.startMusic(); }
+
+  /** めくれている間は BGM を下げる */
+  duck(on) {
+    this.ducked = on; if (!this.bgm) return;
+    const t = this.ctx.currentTime, p = this.bgm.gain; p.cancelScheduledValues(t); p.setTargetAtTime(this.s.volume * (on ? this.s.duck : 1), t, on ? 0.08 : 0.35);
+  }
+
+  /** 板が1枚倒れるときの短い音。3種類を作って使い回す。 */
+  clicks() {
+    if (this.click) return this.click; const sr = this.ctx.sampleRate; let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+    return this.click = [2100, 1650, 2700].map((f) => {
+      const n = Math.floor(sr * 0.03), d = new Float32Array(n), w = (2 * Math.PI * f) / sr, k = 0.90; let a = 0, b = 0;
+      for (let i = 0; i < n; i++) { const x = rnd() * Math.exp(-i / (sr * 0.0022)), y = x + 2 * k * Math.cos(w) * a - k * k * b; b = a; a = y; d[i] = y * Math.min(1, i / 12) + 0.5 * Math.sin((2 * Math.PI * 240 * i) / sr) * Math.exp(-i / (sr * 0.006)); }
+      return d;
+    });
+  }
+  /** フラップの音。ticks は板が倒れきる時刻（ミリ秒）と左右の位置。絵と同じ予定表から作るので、必ず絵と合う。 */
+  flaps(ticks) {
+    if (!this.ctx || !this.s.enabled || !ticks.length) return;
+    const sr = this.ctx.sampleRate, n = Math.ceil((ticks.at(-1).t / 1000 + 0.06) * sr), buf = this.ctx.createBuffer(2, n, sr), L = buf.getChannelData(0), R = buf.getChannelData(1), C = this.clicks();
+    ticks.forEach(({ t, pan, big }, i) => { const d = C[i % 3], at = Math.floor((t / 1000) * sr), v = (big ? 0.2 : 0.1) * (0.7 + 0.3 * ((i * 37) % 10) / 10), l = v * Math.sqrt(1 - pan * 0.8), r = v * Math.sqrt(0.2 + pan * 0.8); for (let j = 0; j < d.length && at + j < n; j++) { L[at + j] += d[j] * l; R[at + j] += d[j] * r; } });
+    for (const d of [L, R]) for (let i = 0; i < n; i++) d[i] = Math.tanh(d[i]);
+    this.play(buf, this.s.flapVolume, 0, 'flaps');
+  }
+  play(buf, volume, skip, name) {
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = buf; g.gain.value = volume; src.connect(g).connect(this.master); src.start(0, skip); this.keep({ src, g, name });
+  }
+  /** 名前を指定して効果音を止める */
+  cut(...names) { this.cutAt = performance.now(); for (const n of this.live) if (names.includes(n.name)) this.fade(n, 40); }
+
+  async startMusic() {
+    if (!this.track || !this.ctx || this.musicWanted) return;
+    this.musicWanted = true;
+    const session = this.session;
+    const { track, s } = this;
+    try {
+      const buf = await this.load(track.src);
+      if (session !== this.session) return;
+      const from = track.startSec < buf.duration ? track.startSec : 0;
+      const src = this.ctx.createBufferSource();
+      const g = this.ctx.createGain();
+      src.buffer = buf;
+      if (s.loop) { src.loop = true; src.loopStart = from; src.loopEnd = track.loopSec > 0 ? Math.min(from + track.loopSec, buf.duration) : buf.duration; }
+      const t = this.ctx.currentTime;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(s.volume * (this.ducked ? s.duck : 1), t + s.fadeInMs / 1000);
+      this.bgm = g;
+      src.connect(g).connect(this.master);
+      src.start(0, from);
+      this.musicStarted = true;
+      this.keep({ src, g });
+      this.onChange();
+    } catch {
+      if (session === this.session) this.fail();
+    }
+  }
+
+  async effect(name) {
+    const fx = this.effects?.[name];
+    if (!fx || !this.ctx || this.quiet) return;
+    const session = this.session;
+    const asked = performance.now();
+    try {
+      const buf = await this.load(fx.src);
+      // 読み込みが間に合わなかった音を、場面が過ぎてから鳴らさない
+      // ただし長い効果音は、遅れた分だけ先へ進めた位置から鳴らして映像に合わせる
+      const late = performance.now() - asked, skip = late > 600 && buf.duration > 2.5 && late < 2500 ? late / 1000 : 0;
+      if (session !== this.session || (late > 600 && !skip) || this.ctx.state !== 'running') return;
+      if (name === 'drumroll' && this.cutAt > asked) return;
+      this.play(buf, fx.volume, skip, name);
+    } catch { /* 効果音がなくても続ける */ }
+  }
+
+  keep(node) {
+    this.live.add(node);
+    node.src.onended = () => { node.src.disconnect(); node.g.disconnect(); this.live.delete(node); };
+  }
+
+  stop(fadeMs = this.s.fadeOutMs) { this.session++; this.bgm = null; for (const n of this.live) this.fade(n, fadeMs); }
+  fade({ src, g }, ms) {
+    try {
+      const t = this.ctx.currentTime, v = g.gain.value;
+      g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.linearRampToValueAtTime(0, t + ms / 1000); src.stop(t + ms / 1000 + 0.02);
+    } catch { /* 停止済み */ }
+  }
+
+  fail() {
+    if (this.failed) return;
+    this.failed = true;
+    this.track = null;
+    this.available = Object.keys(this.effects || {}).length > 0;
+    this.onUnavailable();
+    this.onChange();
+  }
+
+  /** 再生・消音ボタン。再生が拒否されていたら、ここで改めて許可を得る。 */
+  toggle() {
+    if (this.ctx && !this.running && !this.muted) { this.unlock(); return; }
+    this.muted = !this.muted;
+    if (this.master) {
+      this.master.gain.cancelScheduledValues(0);
+      this.master.gain.value = this.muted ? 0 : 1;
+    }
+    if (!this.muted && this.ctx) this.unlock();
+    this.onChange();
+  }
+
+  setHidden(h) { this.hidden = h; this.applyRun(); }
+}

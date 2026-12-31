@@ -1,0 +1,59 @@
+// スタジオの寸法、カメラの構図、共通の計算。描画ライブラリには依存しない。
+// カメラは常に正面を向き、位置だけが動く。そのためパネルは画面上でいつも傾きのない長方形になる。
+export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+export const lerp = (a, b, k) => a + (b - a) * k;
+export const prog = (t, a, b) => clamp((t - a) / (b - a));
+export const smooth = (t, a = 0, b = 1) => { const k = prog(t, a, b); return k * k * (3 - 2 * k); };
+export const smoother = (t, a = 0, b = 1) => { const k = prog(t, a, b); return k * k * k * (k * (k * 6 - 15) + 10); };
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+export const FOV = 36, TAN2 = 2 * Math.tan((FOV * Math.PI) / 360);
+/** パネルの面。w, h は枠を含む大きさ、faceW は文字の面、sign は上の看板の高さ */
+export const BOARD = { z: -6, w: 8.7, h: 4.72, faceW: 8, sign: 0.95 };
+/** 楽団の段の高さと前端、中央の光の輪（傾いた楕円）。rise は輪の奥と手前の高さの差の半分 */
+export const RISER = { y: 3, z: -5 };
+export const RING = { y: 1.5, z: -2.2, rx: 4.75, rz: 2.65, rise: 1.15, inner: 0.85 };
+export const STAIRS = { x: 5.45, w: 11, n: 10, front: 0.9 };
+
+/** 画面の縦横比に合わせた、パネルの置き場所と3つの構図。h はパネルの面で画面に入る高さ。 */
+export function solveSet(asp) {
+  const narrow = asp < 1, board = { x: 0, y: narrow ? 7.7 : 7.0 };
+  const full = BOARD.h + BOARD.sign, mid = board.y + BOARD.sign / 2, top = mid + full / 2;      // 看板を含めたパネルの高さと中心
+  const wideH = Math.max(narrow ? 17 : 13.2, (narrow ? 13.4 : 19) / asp);
+  const zoomH = Math.max(full / 0.72, BOARD.w / 0.965 / asp);
+  const finalH = narrow ? wideH : Math.max(16.8, wideH * 1.2);
+  return {
+    narrow, board,
+    wide: { x: 0, y: narrow ? 5.6 : top + 0.75 - wideH / 2, h: wideH },
+    zoom: { x: board.x, y: mid - zoomH * (narrow ? 0.03 : 0.06), h: zoomH },
+    final: { x: 0, y: narrow ? top - finalH * 0.13 : top - finalH * 0.13, h: finalH },
+  };
+}
+const mix = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), h: a.h * Math.pow(b.h / a.h, k) });
+
+/** いまのカメラ。F は直前の確定からの時間（まだなら -1）。 */
+export function cameraPose(set, v, tm) {
+  const { S, G, F, now, reduced } = v, st = tm.start, fi = tm.finale;
+  if (reduced) return G >= fi.pullBack / 2 ? set.final : S >= (st.zoom + st.zoomEnd) / 2 && !(v.skipZoom && G < 0) ? set.zoom : set.wide;
+  const start = { ...set.wide, h: set.wide.h * lerp(1.12, 1, S < 0 ? 0 : smoother(S, st.reveal, st.zoom + 300)) };
+  if (S < st.reveal) return start;
+  let p = v.skipZoom ? start : mix(start, set.zoom, smoother(S, st.zoom, st.zoomEnd));
+  // 発表中のわずかな寄り引き。確定の瞬間に少しだけ寄る
+  const live = v.skipZoom ? 0 : smooth(S, st.zoomEnd, st.first + 800);
+  p = { ...p, h: p.h * (1 + live * (0.008 * Math.sin(now * 0.0006) - (F >= 0 ? 0.022 * smooth(F, 0, 90) * (1 - smooth(F, 90, 900)) : 0))) };
+  return G < 0 ? p : mix(p, set.final, smoother(G, 0, fi.pullBack));
+}
+/** 空間の点 → 画面の位置（px）と、1単位あたりの px */
+export function project(p, W, H, x, y, z) {
+  const D = p.h / TAN2, s = (H / p.h) * (D / Math.max(0.1, D - (z - BOARD.z)));
+  return { x: W / 2 + (x - p.x) * s, y: H / 2 - (y - p.y) * s, s };
+}
+/** 動きを抑える設定では、視点の切り替えを短い暗転でつなぐ */
+export function reducedVeil(v, tm) {
+  if (!v.reduced) return 0;
+  const dip = (t, c) => (t < 0 ? 0 : 1 - smooth(Math.abs(t - c), 60, 380));
+  return Math.max(v.skipZoom ? 0 : dip(v.S, (tm.start.zoom + tm.start.zoomEnd) / 2), dip(v.G, tm.finale.pullBack / 2));
+}
