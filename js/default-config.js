@@ -302,7 +302,7 @@ export default {
     }
   },
   "log": {
-    "url": ""
+    "url": "https://script.google.com/macros/s/AKfycbxuuQDVP_FgdzR2JeFYlsIKtcnpvd-HjF6GbpJ9Z6DNsp0smNWxalXU26pQyXPyG-scpw/exec"
   },
   "sharing": {
     "enabled": true,
