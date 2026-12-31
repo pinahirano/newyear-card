@@ -13,12 +13,12 @@ export default {
     "news": [
       {
         "rank": 10,
-        "headline": "今年も豊かで幸多き年となりますよう⭐️",
+        "headline": "今年も豊かで幸多き年となりますよう🍀",
         "date": ""
       },
       {
         "rank": 9,
-        "headline": "変化の中にこそチャンスありと言います",
+        "headline": "しかし、変化の中にこそチャンスあり！",
         "date": ""
       },
       {
@@ -28,12 +28,12 @@ export default {
       },
       {
         "rank": 7,
-        "headline": "容子はお茶の先生で忙しくしていました",
+        "headline": "容子は、中国茶とお菓子で充実の１年🍃",
         "date": ""
       },
       {
         "rank": 6,
-        "headline": "洋一郎は９月に初の書籍出版をしました",
+        "headline": "洋一郎は、初の書籍を出版しました📚",
         "date": ""
       },
       {
@@ -43,7 +43,7 @@ export default {
       },
       {
         "rank": 4,
-        "headline": "平野家は息子の伶がアメリカだったので",
+        "headline": "平野家は、息子がアメリカだったので、",
         "date": ""
       },
       {
