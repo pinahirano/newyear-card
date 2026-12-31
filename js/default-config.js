@@ -146,7 +146,7 @@ export default {
   },
   "audio": {
     "enabled": true,
-    "startOn": "board",
+    "startOn": "finale",
     "volume": 0.4,
     "duck": 0.4,
     "loop": true,
@@ -252,7 +252,8 @@ export default {
       "lift": [
         200,
         2400
-      ]
+      ],
+      "music": 4900
     },
     "droneShow": {
       "hold": 3400,

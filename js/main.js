@@ -35,8 +35,9 @@ const panelAt = () => tm.finale.signature + lap, readyAt = () => panelAt() + tm.
 const cues = [
   ['S', () => 0, () => { audio.effect('opening'); audio.cue('start'); }],
   ['S', () => (list.length ? tm.start.zoomEnd - 600 : 1e12), () => audio.cue('board')],
-  ['G', () => 0, () => { audio.duck(false); audio.cue('finale'); if (!list.length) audio.cue('board'); }],
+  ['G', () => 0, () => { audio.duck(false); if (!list.length) audio.cue('board'); }],
   ['G', () => tm.finale.gate, () => audio.effect('gate')],
+  ['G', () => tm.finale.music, () => audio.cue('finale')],      // ドローン出現の効果音が鳴り終わってから
   ['G', () => tm.finale.signature, () => { ui.signatureText.hidden = false; if (!reduced) confetti.add(clock.now, 160, true); nextBits = clock.now + 1500; }],
   ['G', () => tm.finale.greeting, () => { document.body.dataset.greet = ''; }],
   ['G', panelAt, () => { if (showPanel()) { ui.panel.hidden = false; ui.panel.inert = true; } }],
