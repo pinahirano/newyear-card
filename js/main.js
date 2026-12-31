@@ -23,7 +23,7 @@ const reduced = reducedQuery.matches;
 
 for (const [k, v] of Object.entries({ gold: config.style.gold, text: config.style.text, button: config.style.button, display: config.style.displayFont, led: config.style.ledFont, body: config.style.bodyFont })) document.documentElement.style.setProperty('--' + k, v);
 
-let locale = config.locale, card = config.card, received = null, preview = false, draft = null;
+let locale = config.locale, card = config.card, received = null, preview = false, panel = false, draft = null;      // panel: フォームの「パネル確認」。発表が済んだパネルを、止めたまま見せる
 const copy = () => config.copy[locale];
 
 /* ---------- 時計と状態 ---------- */
@@ -77,8 +77,8 @@ const drones = new Drones(ui.drones, { reduced }), confetti = new Confetti(ui.co
 
 function view() {
   const since = (z) => (z < 0 ? -1 : clock.now - z), fixed = rank && clock.now >= rank.f;
-  const E = since(clock.e0), O = E < 0 || reduced ? -1 : clock.now - end.bow, hush = smooth(Math.max(E, audio.past), 0, 450), raw = E < 0 ? audio.beat(clock.now) : end.beat, beat = raw + (Math.floor(raw) + 0.5 - raw) * hush;
-  return { E, O, hush, near: O >= 0 ? closeUp(O, stage.sets) : 0, D: clock.g0 < 0 ? -1 : flying(clock.now - clock.g0), now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length, run: running(), fete: feting(), feteStop: O >= 0 ? clock.now - feteFrom() - O + stage.sets.closing.ms - 1200 : Infinity, orbit: orbit(), beat, solo: E < 0 ? audio.solo() : 0, state, reduced };
+  const E = since(clock.e0), O = E < 0 || reduced ? -1 : clock.now - end.bow, hush = smooth(Math.max(E, audio.past), 0, 450), raw = panel ? 0 : E < 0 ? audio.beat(clock.now) : end.beat, beat = raw + (Math.floor(raw) + 0.5 - raw) * hush;
+  return { E, O, hush, near: O >= 0 ? closeUp(O, stage.sets) : 0, D: clock.g0 < 0 ? -1 : flying(clock.now - clock.g0), now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length && !panel, run: running(), fete: feting(), feteStop: O >= 0 ? clock.now - feteFrom() - O + stage.sets.closing.ms - 1200 : Infinity, orbit: orbit(), beat, solo: E < 0 ? audio.solo() : 0, state, reduced };
 }
 function stateAt({ T, S, G }) {
   if (clock.t0 < 0) return 'LOAD';
@@ -91,7 +91,7 @@ function setState(next) {
   state = next; document.body.dataset.state = next;
   const show = next === 'FLIP' || next === 'HOLD';
   if (next !== 'WAIT_START') closeLang();
-  ui.startBtn.hidden = next !== 'WAIT_START'; ui.tapNext.hidden = !show;
+  ui.startBtn.hidden = next !== 'WAIT_START'; ui.tapNext.hidden = !show || panel;
   ui.drumBtn.hidden = !(next === 'GREETING' || next === 'FINAL') || !config.sharing.enabled;
   if (usedKeyboard && !ui.app.inert && (next === 'WAIT_START' || (show && document.activeElement !== ui.tapNext))) (show ? ui.tapNext : ui.startBtn).focus({ preventScroll: true });
 }
@@ -118,7 +118,7 @@ function settle() {
 }
 function finish(s) { clock.g0 = s; audio.cut('flaps', 'drumroll'); if (!rank && list.length) { at = list.length - 1; rank = { item: list[at], s: s - 1e6, f: s - 1e5, e: s, told: true }; stage.board.show(list); } stage.board.end(); }
 function runRanks() {
-  if (clock.s0 < 0 || clock.g0 >= 0) return;
+  if (panel || clock.s0 < 0 || clock.g0 >= 0) return;
   const S = clock.now - clock.s0;
   if (!list.length) { if (S >= tm.start.zoom) finish(clock.s0 + tm.start.zoom); return; }
   if (!rank) { if (S >= tm.start.first) advance(clock.s0 + tm.start.first); return; }
@@ -171,13 +171,18 @@ function runCues() {
 }
 
 /* ---------- カードを開く ---------- */
-function open(next, { asPreview = false, final = false } = {}) {
-  card = next; preview = asPreview;
+function open(next, { asPreview = false, asPanel = false, final = false } = {}) {
+  card = next; preview = asPreview; panel = asPanel;
   list = card.news.filter((n) => n.headline).map((n) => ({ ...n, headline: say(n.headline) })).reverse(); at = -1; rank = null;
   Object.assign(clock, { t0: clock.now, s0: -1, g0: -1, e0: -1 }); end = null; feteAt = -1;
   fired = new Set(); state = ''; delete document.body.dataset.greet; confetti.clear(); nextBits = 0; ui.live.textContent = '';
   ui.signatureText.hidden = true; ui.previewBack.hidden = !preview;
   stage.board.clear(); audio.open(card.musicId); applyText(); layout();
+  if (panel) {
+    // 全部の行を出し終えたところで止める。音は鳴らさない
+    audio.close(); clock.now += 9e4; clock.s0 = clock.now - 6e4; const item = list.at(-1); if (item) rank = { item, s: clock.now - 1e6, f: clock.now - 1e5, e: Infinity, told: true };
+    stage.board.show(list); stage.board.end(); ui.live.textContent = [...list].reverse().map((n) => fill(copy().rankRead, n)).join(' ');
+  }
   if (final) {
     // 編集画面から元のカードの完成画面へ戻る。途中の合図と音は繰り返さない。
     clock.now += 9e4; clock.s0 = clock.now - 6e4; finish(clock.now - readyAt() - demo()); at = list.length;
@@ -194,7 +199,7 @@ const names = () => ({ sender: card.sender, recipient: card.recipient });
 const toName = (key) => { const c = copy(); return card.recipient ? fill(c[key], names()) : c[key + 'Empty']; };
 function applyText() {
   const c = copy(), v = names(), set = (el, t) => { el.textContent = t; };
-  document.documentElement.lang = locale; document.title = fill(c.pageTitle, v);
+  document.documentElement.lang = locale; if (card.sender) document.title = fill(c.pageTitle, v);
   set(ui.introLine, card.introLine); set(ui.startBtn, c.startButton); ui.tapNext.setAttribute('aria-label', c.nextAction);
   set(ui.message, say(card.message)); set(ui.title, card.title); set(ui.signatureText, fill(c.signature, v));
   set(ui.previewBack, c.back); ui.drumBtn.setAttribute('aria-label', c.openForm);
@@ -297,7 +302,7 @@ document.addEventListener('visibilitychange', () => { audio.setHidden(document.h
 
 /* ---------- 音声・通知 ---------- */
 function paintAudio() {
-  const c = copy(); ui.audioBtn.hidden = !audio.available; ui.audioBtn.setAttribute('aria-pressed', String(audio.on)); ui.audioBtn.setAttribute('aria-label', audio.on ? c.audioOff : c.audioOn);
+  const c = copy(); ui.audioBtn.hidden = !audio.available || panel; ui.audioBtn.setAttribute('aria-pressed', String(audio.on)); ui.audioBtn.setAttribute('aria-label', audio.on ? c.audioOff : c.audioOn);
 }
 ui.audioBtn.addEventListener('click', () => audio.toggle());
 // iPhone では着信や画面ロックのあとに音が止まったままになることがある。次に画面へ触れたときに再開する
@@ -306,10 +311,12 @@ function toast(text) { ui.toast.textContent = text; ui.toast.classList.add('show
 
 /* ---------- 作成と編集 ---------- */
 let previewed = false, fromStart = false;      // fromStart: 最初の画面から開いた。閉じたら最初の画面へ戻る
-function editorBack() { audio.close(); previewed = true; editor.load(draft); ui.app.inert = true; editor.show(); }
+function editorBack() { audio.close(); previewed = true; editor.load(draft); ui.app.inert = true; editor.show(); if (panel) editor.root.scrollTop = scrolled; }
+let scrolled = 0;      // 「パネル確認」を押したときのフォームの位置。戻ったら同じところを見せる
+function show(d, how) { draft = d; previewed = true; scrolled = editor.root.scrollTop; editor.hide(); ui.app.inert = false; open(draft, { asPreview: true, ...how }); ui.previewBack.focus({ preventScroll: true }); usedKeyboard = false; }
 const editor = new Editor(config, {
   copy, locale: () => locale,
-  onPreview: (d) => { draft = d; previewed = true; editor.hide(); ui.app.inert = false; open(draft, { asPreview: true }); ui.previewBack.focus({ preventScroll: true }); usedKeyboard = false; },
+  onPreview: (d) => show(d), onPanel: (d) => show(d, { asPanel: true }),
   onClose: () => { editor.hide(); ui.app.inert = false; if (previewed) { previewed = false; open(received, { final: !fromStart }); } if (usedKeyboard) (fromStart ? ui.langBtn : ui.drumBtn).focus({ preventScroll: true }); fromStart = false; },
 });
 function openForm(start) {

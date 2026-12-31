@@ -20,8 +20,8 @@ export function errorText(key, value, config, copy) {
 }
 
 export class Editor {
-  constructor(config, { copy, locale, onPreview, onClose }) {
-    Object.assign(this, { config, copy, locale, onPreview, onClose });
+  constructor(config, { copy, locale, onPreview, onPanel, onClose }) {
+    Object.assign(this, { config, copy, locale, onPreview, onPanel, onClose });
     this.root = $('editor');
     const s = config.sharing;
     this.saved = new Map();
@@ -38,6 +38,7 @@ export class Editor {
     $('edClear').addEventListener('click', () => { if (!confirm(this.c.draftClearAsk)) return; this.dropDraft(); this.fillIn({ ...this.base, recipient: '', sender: '', introLine: this.config.card.introLine, title: this.config.card.title, message: this.config.card.message, newsTitle: this.config.card.newsTitle, news: this.news.standard() }); this.clearStatus(); });
     $('edExport').addEventListener('click', () => this.export());
     $('edForm').addEventListener('submit', (e) => { e.preventDefault(); const c = this.collect(false); if (c) this.onPreview(c); });
+    $('edPanel').addEventListener('click', () => { const c = this.collect(false, ['newsTitle']); if (c) this.onPanel(c); });
     $('edBack').addEventListener('click', () => this.onClose());
     $('edShare').addEventListener('click', () => this.share());
     $('edCopy').addEventListener('click', () => this.copyLink());
@@ -47,7 +48,7 @@ export class Editor {
 
   translate() {
     const c = this.c, t = (id, v) => { $(id).textContent = v; };
-    t('edHeading', c.editorHeading); t('edPreview', c.preview); t('edShare', c.share); t('edCopy', c.copyLink); t('edBack', c.back);
+    t('edHeading', c.editorHeading); t('edPreview', c.preview); t('edPanel', c.panelCheck); t('edShare', c.share); t('edCopy', c.copyLink); t('edBack', c.back);
     t('edResume', c.draftResume); t('edFresh', c.draftNew); t('edClear', c.draftClear); t('edExport', c.exportButton); $('edDraft').querySelector('p').textContent = c.draftFound; this.news.translate();
     for (const k of TEXT_KEYS) this.root.querySelector(`label[for=${IDS[k]}]`).textContent = c[k + 'Label'];
     $('edRecipient').placeholder = c.recipientPlaceholder; $('edSender').placeholder = c.senderPlaceholder;
@@ -89,10 +90,10 @@ export class Editor {
     const n = graphemes(normalizeText($(IDS[k]).value).replace(/\n/g, '')).length; el.textContent = `${n} / ${maxChars}`; el.classList.toggle('over', n > maxChars);
   }
   showError(k, msg) { const el = $(IDS[k]), p = el.closest('.field').querySelector('.err'); p.id = IDS[k] + 'Err'; p.textContent = msg; el.setAttribute('aria-invalid', String(!!msg)); el.setAttribute('aria-describedby', p.id); }
-  /** full: 共有できる内容か（10件すべての見出しが必要）。プレビューでは未入力の順位を許す */
-  collect(full = true) {
+  /** full: 共有できる内容か（10件すべての見出しが必要）。プレビューでは未入力の順位を許す。keys: 検査する欄。ほかの欄は、入力されたまま受け取る */
+  collect(full = true, keys = this.keys) {
     const card = { ...this.base }; let first = null;
-    for (const k of this.keys) { const v = $(IDS[k]).value, msg = errorText(k, v, this.config, this.c); this.showError(k, msg); if (msg) first ??= $(IDS[k]); card[k] = normalizeText(v); }
+    for (const k of this.keys) { const v = $(IDS[k]).value; if (!keys.includes(k)) { this.showError(k, ''); card[k] = v; continue; } const msg = errorText(k, v, this.config, this.c); this.showError(k, msg); if (msg) first ??= $(IDS[k]); card[k] = normalizeText(v); }
     const wrong = this.news.check(full); first ??= wrong; card.news = this.news.value();
     if (first) { first.focus(); first.scrollIntoView({ block: 'center' }); return null; }
     card.news = checkNews(card.news, this.config.limits, full); if (!card.news) return null;

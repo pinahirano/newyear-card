@@ -6,40 +6,40 @@
 <meta name="theme-color" content="#000000">
 <meta name="referrer" content="no-referrer">
 <title></title>
-<link rel="icon" type="image/png" sizes="192x192" href="assets/favicon.png?v=20270102v">
-<link rel="apple-touch-icon" href="assets/touch-icon.png?v=20270102v">
-<link rel="stylesheet" href="./css/style.css?v=20270102v">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/favicon.png?v=20270102w">
+<link rel="apple-touch-icon" href="assets/touch-icon.png?v=20270102w">
+<link rel="stylesheet" href="./css/style.css?v=20270102w">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/",
-  "./js/board.js": "./js/board.js?v=20270102v",
-  "./js/opening.js": "./js/opening.js?v=20270102v",
-  "./js/sheep.js": "./js/sheep.js?v=20270102v",
-  "./js/confetti.js": "./js/confetti.js?v=20270102v",
-  "./js/news-form.js": "./js/news-form.js?v=20270102v",
-  "./js/audio.js": "./js/audio.js?v=20270102v",
-  "./js/config.js": "./js/config.js?v=20270102v",
-  "./js/default-config.js": "./js/default-config.js?v=20270102v",
-  "./js/drones.js": "./js/drones.js?v=20270102v",
-  "./js/editor.js": "./js/editor.js?v=20270102v",
-  "./js/lettering.js": "./js/lettering.js?v=20270102v",
-  "./js/share.js": "./js/share.js?v=20270102v",
-  "./js/piano.js": "./js/piano.js?v=20270102v",
-  "./js/entrance.js": "./js/entrance.js?v=20270102v",
-  "./js/robot.js": "./js/robot.js?v=20270102v",
-  "./js/dog.js": "./js/dog.js?v=20270102v",
-  "./js/solo.js": "./js/solo.js?v=20270102v",
-  "./js/satellite.js": "./js/satellite.js?v=20270102v",
-  "./js/rocket.js": "./js/rocket.js?v=20270102v",
-  "./js/closing.js": "./js/closing.js?v=20270102v",
-  "./js/robot3d.js": "./js/robot3d.js?v=20270102v",
-  "./js/fete.js": "./js/fete.js?v=20270102v",
-  "./js/fete3d.js": "./js/fete3d.js?v=20270102v",
-  "./js/set.js": "./js/set.js?v=20270102v",
-  "./js/gait.js": "./js/gait.js?v=20270102v",
-  "./js/parade.js": "./js/parade.js?v=20270102v",
-  "./js/sign.js": "./js/sign.js?v=20270102v",
-  "./js/stage2d.js": "./js/stage2d.js?v=20270102v",
-  "./js/stage3d.js": "./js/stage3d.js?v=20270102v" } }
+  "./js/board.js": "./js/board.js?v=20270102w",
+  "./js/opening.js": "./js/opening.js?v=20270102w",
+  "./js/sheep.js": "./js/sheep.js?v=20270102w",
+  "./js/confetti.js": "./js/confetti.js?v=20270102w",
+  "./js/news-form.js": "./js/news-form.js?v=20270102w",
+  "./js/audio.js": "./js/audio.js?v=20270102w",
+  "./js/config.js": "./js/config.js?v=20270102w",
+  "./js/default-config.js": "./js/default-config.js?v=20270102w",
+  "./js/drones.js": "./js/drones.js?v=20270102w",
+  "./js/editor.js": "./js/editor.js?v=20270102w",
+  "./js/lettering.js": "./js/lettering.js?v=20270102w",
+  "./js/share.js": "./js/share.js?v=20270102w",
+  "./js/piano.js": "./js/piano.js?v=20270102w",
+  "./js/entrance.js": "./js/entrance.js?v=20270102w",
+  "./js/robot.js": "./js/robot.js?v=20270102w",
+  "./js/dog.js": "./js/dog.js?v=20270102w",
+  "./js/solo.js": "./js/solo.js?v=20270102w",
+  "./js/satellite.js": "./js/satellite.js?v=20270102w",
+  "./js/rocket.js": "./js/rocket.js?v=20270102w",
+  "./js/closing.js": "./js/closing.js?v=20270102w",
+  "./js/robot3d.js": "./js/robot3d.js?v=20270102w",
+  "./js/fete.js": "./js/fete.js?v=20270102w",
+  "./js/fete3d.js": "./js/fete3d.js?v=20270102w",
+  "./js/set.js": "./js/set.js?v=20270102w",
+  "./js/gait.js": "./js/gait.js?v=20270102w",
+  "./js/parade.js": "./js/parade.js?v=20270102w",
+  "./js/sign.js": "./js/sign.js?v=20270102w",
+  "./js/stage2d.js": "./js/stage2d.js?v=20270102w",
+  "./js/stage3d.js": "./js/stage3d.js?v=20270102w" } }
 </script>
 </head>
 <body data-state="LOAD">
@@ -98,7 +98,10 @@
       <div class="field"><label for="edNewsTitle"></label><span class="count"></span><input id="edNewsTitle" type="text"><p class="err" role="alert"></p></div>
       <div class="field"><label for="newsText"></label><textarea id="newsText" rows="10" wrap="off" aria-describedby="newsHint newsErr"></textarea><p id="newsErr" class="err" role="alert"></p><p id="newsHint"></p></div>
     </section>
-    <button id="edPreview" class="primary" type="submit"></button>
+    <div class="row two">
+      <button id="edPreview" class="primary" type="submit"></button>
+      <button id="edPanel" type="button"></button>
+    </div>
     <div class="row">
       <button id="edShare" type="button"></button>
       <button id="edCopy" type="button"></button>
@@ -114,6 +117,6 @@
 <div id="veil" aria-hidden="true"></div>
 <div id="loading" role="status"><b></b></div>
 <div id="toast" role="status"></div>
-<script type="module" src="./js/main.js?v=20270102v"></script>
+<script type="module" src="./js/main.js?v=20270102w"></script>
 </body>
 </html>

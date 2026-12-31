@@ -84,6 +84,7 @@ export default {
       "messageLabel": "最後の画面のメッセージ",
       "musicLabel": "音楽",
       "preview": "プレビュー",
+      "panelCheck": "パネル確認",
       "back": "戻る",
       "share": "共有する",
       "copyLink": "リンクをコピー",
