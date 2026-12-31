@@ -92,7 +92,7 @@ export function cameraPose(set, v, tm) {
   if (G < 0) return p;
   const q = mix(p, set.final, smoother(G, 0, fi.pullBack)), { back, end } = set.run, low = smoother(v.run, back, back + 1700) * (1 - smoother(v.run, end - 1000, end));
   const off = smoother(v.run, back - 1700, back + 300) * (1 - smoother(v.run, end - 1100, end));      // 縦画面では、階段が入るように少し引く
-  return v.run >= 0 ? { ...q, y: q.y - set.dip * low, h: q.h * lerp(1, set.wider, off) } : q;
+  const near = v.near ?? 0; return v.run >= 0 || near > 0 ? { ...q, y: q.y - set.dip * Math.max(v.run >= 0 ? low : 0, near), h: q.h * lerp(1, set.wider, Math.max(v.run >= 0 ? off : 0, near)) } : q;      // near: 羊のあいさつの間も、同じだけ手前を映す
 }
 /** パネルを定位置からどれだけ上げておくか。天井から下りてきて、発表が終わると上がって消える。発表がないときは出さない。 */
 export function boardLift(set, v, tm) {

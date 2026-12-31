@@ -22,7 +22,7 @@ export class CardAudio {
   open(musicId) {
     this.stop();
     this.musicWanted = this.musicStarted = this.failed = false;
-    this.ducked = false; this.quiet = false;
+    this.ducked = false; this.quiet = false; this.endsAt = 0;
     const s = this.s;
     const t = s.enabled ? s.tracks.find((x) => x.id === musicId) : null;
     this.track = t && t.id !== 'silent' && isLocalPath(t.src) ? t : null;
@@ -119,6 +119,14 @@ export class CardAudio {
     const t = this.track; if (!this.bgm || !t?.solos) return 0; const p = t.startSec + (Math.max(0, this.ctx.currentTime - this.musicAt - t.startSec) % this.loopLen);
     return Math.max(0, ...t.solos.map(([a, b]) => Math.min(1, Math.max(0, Math.min((p - a) / 0.35 + 0.5, (b - p) / 0.35 + 0.5)))));
   }
+  /** 曲を読み込んでいる途中か */
+  get pending() { return !!this.track && !!this.ctx && this.musicWanted && !this.bgm && !this.failed; }
+  /** いま流れている曲が、繰り返しの終わりまであと何秒か。曲がなければ null */
+  left() { return this.bgm ? this.loopLen - (Math.max(0, this.ctx.currentTime - this.musicAt - this.track.startSec) % this.loopLen) : null; }
+  /** 繰り返しをやめ、今回の終わりで曲を終える */
+  last() { this.endsAt = this.ctx.currentTime + this.left(); this.tune.loop = false; }
+  /** 曲の終わりに来たか。音の時計が止まっているときは null */
+  get over() { return this.endsAt && this.bgm && this.running ? this.ctx.currentTime >= this.endsAt : null; }
   /** BGM の音量。曲に volume があればそれを使う */
   get level() { return (this.track?.volume ?? this.s.volume) * (this.ducked ? this.s.duck : 1); }
 
@@ -183,7 +191,7 @@ export class CardAudio {
       const t = this.ctx.currentTime;
       g.gain.setValueAtTime(0, t);
       const until = this.effectsEnd(), up = t + s.fadeInMs / 1000; g.gain.linearRampToValueAtTime(until > up ? this.quietLevel : this.level, up); if (until > up) g.gain.setTargetAtTime(this.level, until, 0.35);
-      this.bgm = g; this.musicAt = t - from; this.loopLen = (src.loopEnd || buf.duration) - from;
+      this.bgm = g; this.tune = src; this.musicAt = t - from; this.loopLen = (src.loopEnd || buf.duration) - from;
       src.connect(g).connect(this.master);
       src.start(0, from);
       this.musicStarted = true;

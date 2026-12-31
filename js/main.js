@@ -9,6 +9,7 @@ import { Confetti } from './confetti.js';
 import { Opening } from './opening.js';
 import { BOARD, RISER, boardLift, clamp, smooth, project, reducedVeil } from './set.js';
 import { Board } from './board.js';
+import { closeUp } from './closing.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -26,15 +27,35 @@ const copy = () => config.copy[locale];
 
 /* ---------- 時計と状態 ---------- */
 // now は 20000 から始める（早送りで開始時刻をさかのぼっても負にならないように）
-// t0: カードを開いた / s0: 「スタート」/ g0: 発表が終わった。いずれも now の値（まだなら -1）
-const clock = { now: 2e4, t0: -1, s0: -1, g0: -1 };
+// t0: カードを開いた / s0: 「スタート」/ g0: 発表が終わった / e0: 音楽が終わった。いずれも now の値（まだなら -1）
+const clock = { now: 2e4, t0: -1, s0: -1, g0: -1, e0: -1 };
 let state = 'LOAD', fired = new Set(), stage = null, manual = false, last = 0, usedKeyboard = false, geo = null, shots = [], lap = 0;
 // 発表の進み具合。list: 発表する順のニュース / rank: いま見せている1件 { item, s: 始めた時刻, f: 確定, e: 次へ }
 let list = [], at = -1, rank = null, lastTap = -1e9, nextBits = 0;
 // ドローンが最後の場面（名前）まで見せ終えた時刻
 const readyAt = () => tm.finale.signature + lap;
 /** ドローンが1周するたびに、ヒューマノイドが手前を通り過ぎる。通り始めてからのミリ秒（まだなら -1） */
-const running = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); if (t < 0) return -1; const one = lap + tm.droneShow.morph; return t % (one * Math.ceil((Math.max(stage.sets.run.out + 3400, stage.sets.run.end) + 100) / one)); }; // 1周が短いカードでは、全部が終わるまで次の登場を待つ
+const demo = () => Math.max(stage.sets.run.out + 3400, stage.sets.run.end) + 100;
+const running = () => {
+  const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); if (t < 0) return -1;
+  const one = lap + tm.droneShow.morph, every = one * Math.ceil(demo() / one), run = t % every;      // 1周が短いカードでは、全部が終わるまで次の登場を待つ
+  return end && t >= every && clock.now - run + demo() > end.at ? -1 : run;      // 音楽が終わるまでに演技が終わらないときは、もう登場しない
+};
+/* 締めくくり。ロボットの最初の演技が終わったあと、曲の終わりで演奏を止め、ドローンを見出しまで進めて止める。そのあと羊があいさつして退場する */
+// end: 終わりの予定 { at: 音楽が終わる時刻, beat: 止まったときの拍, legs: ドローンが見出しへ進む予定, bow: 羊が立ち上がる時刻 }
+let end = null;
+function runEnd() {
+  if (clock.g0 < 0 || clock.e0 >= 0 || !lap || clock.now < clock.g0 + readyAt()) return;
+  const done = clock.g0 + readyAt() + (reduced ? 0 : demo());
+  if (!end) {
+    if (audio.pending) return; const left = audio.left();
+    if (left === null) end = { at: Math.max(clock.now, done) + 500 }; else if (left > 0.1 && clock.now + left * 1000 >= done) { audio.last(); end = { at: clock.now + left * 1000 }; } else return;
+  }
+  if (!(audio.over ?? clock.now >= end.at)) return;
+  clock.e0 = clock.now; const b = audio.beat(clock.now), run = running(), home = drones.homeward(clock.now - clock.g0, tm); Object.assign(end, { beat: b, legs: home.legs, home: home.ms, bow: clock.now + Math.max(home.ms, run >= 0 ? demo() - run : 0) + 700 });
+}
+/** ドローンの場面を決める時刻。音楽が終わったら見出しまで進み、そこで止まる */
+const flying = (G) => { if (clock.e0 < 0) return G; const t = clock.now - clock.e0; if (t >= end.home) return Infinity; const [r, s, ms] = end.legs.findLast((l) => l[0] <= t); return s + Math.min(t - r, ms); };
 /** ドローンが1周する間に1回、人工衛星が空を横切る。横切る進み具合 0〜1（いないときは -1） */
 const orbit = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - tm.finale.signature; if (t < 0) return -1; const one = lap + tm.droneShow.morph, k = ((t % one) / one - 0.3) / 0.62; return k <= 1 ? Math.max(-1, k) : -1; };
 const cues = [
@@ -51,7 +72,8 @@ const drones = new Drones(ui.drones, { reduced }), confetti = new Confetti(ui.co
 
 function view() {
   const since = (z) => (z < 0 ? -1 : clock.now - z), fixed = rank && clock.now >= rank.f;
-  return { now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length, run: running(), orbit: orbit(), beat: audio.beat(clock.now), solo: audio.solo(), state, reduced };
+  const E = since(clock.e0), O = E < 0 || reduced ? -1 : clock.now - end.bow, hush = E < 0 ? 0 : smooth(E, 0, 450), beat = E < 0 ? audio.beat(clock.now) : end.beat + (Math.floor(end.beat) + 0.5 - end.beat) * hush;
+  return { E, O, hush, near: O >= 0 ? closeUp(O, stage.sets) : 0, D: clock.g0 < 0 ? -1 : flying(clock.now - clock.g0), now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length, run: running(), orbit: orbit(), beat, solo: E < 0 ? audio.solo() : 0, state, reduced };
 }
 function stateAt({ T, S, G }) {
   if (clock.t0 < 0) return 'LOAD';
@@ -154,7 +176,7 @@ function runCues() {
 function open(next, { asPreview = false, final = false } = {}) {
   card = next; preview = asPreview;
   list = card.news.filter((n) => n.headline).map((n) => ({ ...n, headline: say(n.headline) })).reverse(); at = -1; rank = null;
-  Object.assign(clock, { t0: clock.now, s0: -1, g0: -1 });
+  Object.assign(clock, { t0: clock.now, s0: -1, g0: -1, e0: -1 }); end = null;
   fired = new Set(); state = ''; delete document.body.dataset.greet; confetti.clear(); nextBits = 0; ui.live.textContent = '';
   ui.signatureText.hidden = true; ui.previewBack.hidden = !preview;
   stage.board.clear(); audio.open(card.musicId); applyText(); layout();
@@ -242,13 +264,13 @@ function paint() {
   const { T, G } = v, g = tm.finale;
   ui.veil.style.opacity = Math.max(clock.t0 < 0 ? 1 : 1 - smooth(T, 0, 600), reducedVeil(v, tm));
   // ドローンで描けない環境では、その場面の文字をふつうに出す
-  const now = G < 0 ? null : drones.showing(G, tm), f = now && shots[now.i]; ui.signature.classList.toggle('plain', !!f?.plain);
+  const now = G < 0 ? null : drones.showing(v.D, tm), f = now && shots[now.i]; ui.signature.classList.toggle('plain', !!f?.plain);
   if (f?.plain) { ui.signature.textContent = f.L.lines.join('\n'); ui.signature.style.fontSize = f.L.size + 'px'; }
   ui.signature.style.opacity = f?.plain ? now.a * smooth(G, g.signature - 420, g.signature - 20) : 0;
 }
 function step(dt) {
   clock.now += dt;
-  runRanks(); runCues(); setState(stateAt(view()));
+  runRanks(); runCues(); runEnd(); setState(stateAt(view()));
   if (!reduced && nextBits && clock.now >= nextBits) { confetti.snow(clock.now, 22); nextBits = clock.now + 1000; }
   paint();
 }
@@ -331,7 +353,7 @@ async function simpleStage() {
   stage = await createStage(); const bad = await job; card = received;
   await Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 1500))]);
   ui.stage.addEventListener('webglcontextlost', async (e) => {
-    e.preventDefault(); const next = await simpleStage(); const b = stage.board; stage = next; Object.assign(stage.board, { rows: b.rows, active: b.active, fix: b.fix, quiet: b.quiet, dirty: true }); applyText(); layout();
+    e.preventDefault(); const next = await simpleStage(); const b = stage.board; stage = next; Object.assign(stage.board, { rows: b.rows, active: b.active, fix: b.fix, quiet: b.quiet, dirty: true }); stage.resize(geo.W, geo.H, devicePixelRatio || 1); applyText(); layout();
   });
   audio.open(card.musicId); applyText(); layout(); await Promise.all([stage.prepare(), opening.prepare()]); stage.render(view());
   last = performance.now(); open(received); if (bad) toast(copy()[bad]);
@@ -343,4 +365,4 @@ async function simpleStage() {
 }
 
 // 確認用。?debug を付けたときだけ、時計を手動で進められる。
-if (query.has('debug')) window.__card = { get state() { return state; }, get view() { return view(); }, get stage() { return stage; }, get shots() { return shots; }, get rank() { return rank; }, get list() { return list; }, confetti, get readyAt() { return readyAt(); }, drones, audio, clock, config, get card() { return card; }, get received() { return received; }, hold: (on = true) => { manual = on; }, step: (ms, slice = 50) => { for (let t = ms; t > 0; t -= slice) step(Math.min(slice, t)); return state; } };
+if (query.has('debug')) window.__card = { get state() { return state; }, get view() { return view(); }, get stage() { return stage; }, get shots() { return shots; }, get rank() { return rank; }, get list() { return list; }, confetti, get readyAt() { return readyAt(); }, drones, audio, clock, config, get end() { return end; }, get card() { return card; }, get received() { return received; }, hold: (on = true) => { manual = on; }, step: (ms, slice = 50) => { for (let t = ms; t > 0; t -= slice) step(Math.min(slice, t)); return state; } };

@@ -5,7 +5,7 @@ import { CHORUS, RING, RISER, clamp, lerp, smooth } from './set.js';
 export const PACE = 1.3, HIP = 0.62, SETTLE = 450;
 const LANE = 1.7, SPAN = 4950;
 // from: 入ってくる側 / time: 歩き始めと到着（SPAN のうちのミリ秒） / end: 定位置 / path: 途中の曲がり角。手前の3匹は、光の輪のいちばん低い正面から中へ入る
-const CAST = {
+export const CAST = {
   piano: { from: -1, time: [0, 4500], end: () => [-0.98, -2.68], path: () => [[-0.45, LANE], [-0.5, -1.3]] },
   guitar: { from: -1, time: [650, SPAN], end: () => [-3.0, -2.15], path: () => [[-1.3, LANE], [-1.3, -0.4]] },
   bass: { from: 1, time: [300, 4700], end: () => [3.12, -2.0], path: () => [[1.3, LANE], [1.3, -0.4]] },
@@ -15,13 +15,13 @@ const CAST = {
 for (const i of [0, 1, 2]) CAST['chorus' + i] = { from: -1, time: [(2 - i) * 500, 3500 + (2 - i) * 500], end: (s) => [s.chorus + (i - 1) * CHORUS.gap, -7.35], path: () => [] };
 
 /** 床の高さ。光の輪は、縁を越えて中へ入る */
-function ground(x, z) {
+export function ground(x, z) {
   if (z < RISER.z) return RISER.y;
   const e = Math.hypot(x / RING.rx, (z - RING.z) / RING.rz), rim = RING.y - (RING.rise * (z - RING.z)) / RING.rz;
   return e < 1 ? lerp(0.3, rim, smooth(e, RING.inner - 0.03, RING.inner + 0.06)) : lerp(rim, 0, smooth(e, 1, 1.22));
 }
 /** 道筋の始まりから d だけ進んだ点 */
-function along(pts, d) {
+export function along(pts, d) {
   for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= l || i === pts.length - 1) { const k = clamp(d / l); return [lerp(a[0], b[0], k), lerp(a[1], b[1], k)]; } d -= l; }
 }
 /**

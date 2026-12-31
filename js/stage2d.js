@@ -6,20 +6,22 @@ import { dogAt } from './dog.js';
 import { ROCKET, girth, rocketAt } from './rocket.js';
 import { parade } from './parade.js';
 import { fillAt, soloAt } from './solo.js';
+import { closingAt } from './closing.js';
 import { satelliteAt, satelliteCanvas } from './satellite.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 
 /** 簡易表示の羊。q は腰の位置と、1単位あたりの px。hands は腰からの位置（単位）で、手前に描く */
-function sheep(g, q, { beat, bow, hands, side = 0, shades = false, feet, prop, sing = 0 }) {
+function sheep(g, q, { beat, bow, hands, side = 0, shades = false, feet, prop, sing = 0, nod = 0 }) {
   const s = q.s * 1.35, hop = 0.03 * Math.abs(Math.sin(Math.PI * beat)), w = 0.05 * Math.sin((Math.PI * beat) / 2), at = (x, y) => [q.x + x * s, q.y - (y + hop) * s];
   const dot = (x, y, a, c, b = a) => { g.fillStyle = c; g.beginPath(); g.ellipse(...at(x, y), a * s, b * s, 0, 0, 7); g.fill(); }, limb = (x0, y0, x1, y1) => { g.strokeStyle = '#e3bd98'; g.lineWidth = 0.14 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(...at(x0, y0)); g.lineTo(...at(x1, y1)); g.stroke(); dot(x1, y1, 0.09, '#3b2a22'); };
   for (const [x, y] of feet) limb(x * 0.6, 0.1, x, y - hop);
   const cloud = (x, y, a, b, n, k) => { for (let i = 0; i < n; i++) { const t = (i / n) * 6.283; dot(x + Math.cos(t) * a, y + Math.sin(t) * b, k, '#dfe9dc'); } dot(x, y, a + k * 0.5, '#fbfbf2', b + k * 0.5); };
-  cloud(w, 0.42, 0.33, 0.38, 11, 0.15); const hx = w * 2 + side * 0.14, hy = 1.06;
-  for (const d of [-1, 1]) dot(hx + d * 0.32, hy, 0.15, '#e3bd98', 0.07); cloud(hx, hy + 0.12, 0.2, 0.17, 8, 0.1); dot(hx + side * 0.05, hy - 0.02, 0.2, '#efc9a4', 0.23); dot(hx + side * 0.09, hy - 0.11, 0.13, '#f6d7b8', 0.1);
-  if (shades) { for (const d of [-1, 1]) dot(hx + d * 0.09, hy + 0.05, 0.085, '#15110f', 0.06); } else for (const d of [-1, 1]) dot(hx + side * 0.08 + d * 0.085, hy + 0.05, 0.032, '#15110f', 0.045);
-  for (const d of [-1, 1]) { dot(hx + side * 0.1 + d * 0.035, hy - 0.09, 0.014, '#15110f'); dot(w + d * 0.09, 0.77, 0.09, bow, 0.06); } if (sing) dot(hx, hy - 0.16, 0.055, '#7a1f24', 0.055 * sing);
+  // nod: おじぎの深さ。正面から見るので、頭が下がって手前に来る
+  cloud(w, 0.42 - 0.04 * nod, 0.33, 0.38 - 0.1 * nod, 11, 0.15); const hx = w * 2 + side * 0.14, hy = 1.06 - 0.66 * nod, fy = hy - 0.12 * nod;
+  for (const d of [-1, 1]) dot(hx + d * 0.32, hy, 0.15, '#e3bd98', 0.07); cloud(hx, hy + 0.12, 0.2, 0.17, 8, 0.1); dot(hx + side * 0.05, fy - 0.02, 0.2, '#efc9a4', 0.23 - 0.1 * nod); dot(hx + side * 0.09, fy - 0.11, 0.13, '#f6d7b8', 0.1); if (nod > 0.5) cloud(hx, hy + 0.1, 0.19, 0.12, 8, 0.1);
+  if (nod > 0.5) { /* 目は見えない */ } else if (shades) { for (const d of [-1, 1]) dot(hx + d * 0.09, hy + 0.05, 0.085, '#15110f', 0.06); } else for (const d of [-1, 1]) dot(hx + side * 0.08 + d * 0.085, hy + 0.05, 0.032, '#15110f', 0.045);
+  for (const d of [-1, 1]) { dot(hx + side * 0.1 + d * 0.035, fy - 0.09, 0.014, '#15110f'); if (nod < 0.3) dot(w + d * 0.09, 0.77, 0.09, bow, 0.06); } if (sing && nod < 0.3) dot(hx, hy - 0.16, 0.055, '#7a1f24', 0.055 * sing);
   prop?.(at, s); hands.forEach(([x, y], i) => limb((i ? 1 : -1) * 0.3 + w, 0.68, x, y));
 }
 
@@ -84,12 +86,19 @@ export class Stage2D {
     } }
     const metal = morphAt(v.run, sets) >= 0.5, bt = playing(S, tm, calm) ? v.beat : 0.5, dt = playing(S, tm, calm, 'drum') ? v.beat : 0.5;
     /** 定位置に着くまでは歩く姿、着いたら q の位置で演奏する姿を描く */
-    const player = (who, q, o) => {
+    const later = [], player = (who, q, o) => {
+      if (v.O >= 0) { const c = closingAt(who, v.O, sets); if (!c) return; if (c.settle > 0) greet(c, q, o); else later.push([c.z, () => greet(c, q, o)]); return; }
       const m = walkAt(who, S, sets, tm, calm); if (m.settle >= 1) { (metal ? android : sheep)(g, q, { ...o, beat: who === 'drum' ? dt : bt, sing: playing(S, tm, calm) || calm ? o.sing : o.sing && 0.25 }); return; }
       const k = smooth(m.settle), a = P(m.x, m.y + HIP, m.z), across = Math.sin(m.face) * (1 - k), sw = Math.sin(m.step * Math.PI * 2) * (1 - k), mid = (u, w) => [lerp(u[0], w[0], k), lerp(u[1], w[1], k)];
       sheep(g, { x: lerp(a.x, q.x, k), y: lerp(a.y, q.y, k), s: lerp(a.s, q.s, k) }, { ...o, beat: 0.5, sing: o.sing && 0.25, side: lerp(across, o.side ?? 0, k), feet: o.feet.map((f, i) => { const t = foot(m.step, i); return mid([(i ? 0.15 : -0.15) * (1 - Math.abs(across)) + (t.z / 1.35) * across, -0.4 + 0.13 * t.y], f); }), hands: o.prop ? o.hands : o.hands.map((h, i) => mid([(i ? 0.42 : -0.42) + (i ? 0.15 : -0.15) * sw, 0.28], h)) });
     };
-    const hop = (b) => Math.abs(Math.sin(Math.PI * b));
+    /** 締めくくりの姿。c: closingAt の結果 */
+    const greet = (c, q, o) => {
+      const k = smooth(c.settle), a = P(c.x, c.y + HIP, c.z), across = Math.sin(c.face) * (1 - k), sw = Math.sin(c.step * Math.PI * 2) * c.stride, mid = (u, w) => [lerp(u[0], w[0], k), lerp(u[1], w[1], k)];
+      sheep(g, { x: lerp(a.x, q.x, k), y: lerp(a.y, q.y, k), s: lerp(a.s, q.s, k) }, { ...o, beat: 0.5, sing: o.sing && 0.25, nod: c.bow, side: lerp(across, o.side ?? 0, k), feet: o.feet.map((f, i) => { const t = foot(c.step, i); return mid([(i ? 0.15 : -0.15) * (1 - Math.abs(across)) + ((t.z * c.stride) / 1.35) * across, -0.4 + 0.13 * t.y * c.stride + c.rise[i] / 1.35], f); }),
+        hands: o.hands.map((h, i) => { const s = i ? 1 : -1, base = o.prop ? h : mid([s * 0.42 + s * 0.15 * sw, 0.28], h), low = o.prop ? base : [lerp(base[0], s * 0.22, c.bow), lerp(base[1], -0.02, c.bow)]; return i === c.hand ? [lerp(low[0], s * (0.62 + 0.17 * c.swing), c.wave), lerp(low[1], 1.2, c.wave)] : low; }) });
+    };
+    const hop = (b) => (1 - v.hush) * Math.abs(Math.sin(Math.PI * b));
     player('piano', P(-0.98, 1.0, RING.z), { bow: '#ffcf4a', side: 1, feet: [[0.32, -0.42], [0.42, -0.38]], hands: [[0.66, 0.26 + 0.12 * hop(bt)], [0.7, 0.26 + 0.12 * hop(bt + 0.5)]] });
     const electric = (px, py, tilt, color, k, long) => (at, s) => { const [x, y] = at(px, py); g.save(); g.translate(x, y); g.rotate(-tilt); g.scale(s, -s); g.fillStyle = color; g.save(); g.scale(k, k); g.beginPath(); guitarBody(g); g.fill(); g.restore(); const bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(x - W / 2, y - H / 2, W, H); }; bar(0.075 + long / 2, 0, long, 0.08, '#e3b878'); bar(0.16 + long, 0.015, 0.2 * k, 0.13, color); for (const x of [0, -0.14]) bar(x, 0, 0.055, 0.17, '#15110f'); bar(-0.28, 0, 0.05, 0.17, '#e9efec'); g.restore(); };
     const q = v.solo, lead = soloAt(bt), tilt = 0.34 + 0.5 * q * lead.arch, held = lerp(0.64, lead.fret, q); player('guitar', P(-2.9, 0.92, RING.z), { bow: '#1fae4b', feet: [[-0.18 - 0.08 * q, -0.4], [0.18 + 0.08 * q, -0.4]], hands: [[-0.1, 0.32 + lerp(0.1 * Math.cos(6.283 * bt), 0.05 * lead.pick, q)], [-0.08 + held * Math.cos(tilt), 0.29 + held * Math.sin(tilt) + 0.05 * q * lead.bend]], prop: electric(-0.08, 0.3, tilt, '#12a844', 1, 0.95) });
@@ -108,6 +117,7 @@ export class Stage2D {
     const dq = P(sets.kit, RISER.y + 0.8, -7.4); player('drum', dq, { bow: '#5ab8ff', shades: true, feet: [[-0.24, -0.5], [0.24, -0.5]], hands: [[-0.5, 0.62 + 0.18 * hop(dt)], [0.35, 0.5 + 0.3 * hop((dt + 1) / 2)]].map((o, i) => { const f = fillAt(calm ? 1e9 : S - tm.start.music); if (!f.power) return o; const X = { cymbal: -0.85, tomL: -0.3, tomR: 0.28, crash: 0.85 }, Y = { cymbal: 0.75, tomL: 0.5, tomR: 0.5, crash: 0.8 }, a = f.arms[i]; return [lerp(o[0], lerp(X[a.from], X[a.to], a.k), f.power), lerp(o[1], lerp(Y[a.from], Y[a.to], a.k) + a.up, f.power)]; }) });
     { const u = dq.s, disc = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(dq.x + x * u, dq.y - y * u, a * u, b * u, 0, 0, 7); g.fill(); }, bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(dq.x + x * u, dq.y - y * u, W * u, H * u); };
       bar(-1.03, 0.9, 0.04, 1.65, '#9fb8a8'); bar(0.99, 0.95, 0.04, 1.7, '#9fb8a8'); disc(-1.01, 0.9, 0.36, 0.06, '#d9b44a'); disc(1.01, 0.96, 0.38, 0.06, '#d9b44a'); for (const [x, y, W, H] of [[-0.5, 0.54, 0.4, 0.24], [0.08, 0.54, 0.44, 0.26], [-1.1, 0.02, 0.5, 0.44], [0.64, 0.02, 0.44, 0.3]]) { bar(x, y, W, H, '#a9cbb8'); disc(x + W / 2, y, W / 2, 0.05, '#f2f0ea'); } disc(0, -0.25, 0.53, 0.53, '#7fa893'); disc(0, -0.25, 0.47, 0.47, '#f2f0ea'); g.drawImage(this.name ??= drumName(), dq.x - 0.46 * u, dq.y - 0.21 * u + 0, 0.92 * u, 0.92 * u); }
+    later.sort((a, b) => a[0] - b[0]).forEach(([, draw]) => draw());      // 歩いている羊は、奥から順に楽器の手前へ描く
     const dot = (q, r, i, n) => { const on = clamp(0.35 + 0.65 * lit * (0.5 + 0.5 * Math.sin(6.28 * (i / 6 - time * 0.75))) + flash * 0.5); g.globalAlpha = on; g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(q.x, q.y, Math.max(1.2, q.s * r), 0, 7); g.fill(); g.globalAlpha = 1; };
     // パネル
     const lift = boardLift(sets, v, tm), by = sets.board.y + lift;

@@ -235,7 +235,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     this.rig.position.y = this.rigY + end * (this.sets.narrow ? this.sets.wide.h * 0.12 : 4);      // 最後は、ドローンの文字に重ならない高さへ上げる
     // スポットライト。順に灯り、ゆっくり首を振る
     this.beams.forEach((b, i) => { const on = S < 0 ? 0 : smooth(S - st.lights - Math.abs(i - 3.5) * 170, 0, 260); b.u.on.value = on * lerp(1, 0.6, end) * (1 + u.flash.value * 0.8); b.eye.material.opacity = on * 0.8; b.pivot.rotation.z = (i - 3.5) * -0.05 + (calm ? 0 : 0.2 * Math.sin(now * 0.00042 + i * 1.7)); b.pivot.rotation.x = 0.08 + (calm ? 0 : 0.06 * Math.sin(now * 0.0003 + i)); });
-    this.band.update(v.beat, now, calm, S, this.sets, tm, morphAt(v.run, this.sets), v.solo); this.robot.update(v.run, this.sets); this.dog.update(v.run, this.sets); this.rocket.update(v.run, this.sets);
+    this.band.update(v.beat, now, calm, S, this.sets, tm, morphAt(v.run, this.sets), v.solo, v.hush, v.O); this.robot.update(v.run, this.sets); this.dog.update(v.run, this.sets); this.rocket.update(v.run, this.sets);
     // 幕のすぐ手前を、人工衛星がうっすらと横切る
     { const a = this.w / this.h, o = satelliteAt(v.orbit, this.sets.narrow, a), m = this.satellite, z = -13.6, H = p.h - (z - BOARD.z) * TAN2; m.visible = !!o; if (o) { m.position.set(p.x + (o.x - 0.5) * H * a, p.y + (0.5 - o.y) * H, z); m.scale.setScalar(o.size * H); m.rotation.z = o.turn; m.material.opacity = o.alpha; } }
     if (this.smoke.visible) for (const s of this.smoke.children) { const d = s.userData; s.position.set(((d.x + now * 0.0003 * (0.5 + d.s) + 60) % 24) - 12, 0.7 + 0.2 * Math.sin(now * 0.0004 + d.s * 9), d.z); s.material.opacity = (0.05 + 0.1 * lit) * (1 - Math.pow(Math.abs(s.position.x) / 12, 3)); }

@@ -4,6 +4,7 @@ import { CHORUS, CONGA, guitarBody, lerp, smooth } from './set.js';
 import { fillAt, soloAt } from './solo.js';
 import { buildHead, buildTorso } from './robot3d.js';
 import { HIP, foot as stepOf, playing, walkAt } from './entrance.js';
+import { closingAt } from './closing.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), tmp = V(0, 0, 0), std = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
 const ball = new THREE.SphereGeometry(1, 14, 10), rod = new THREE.CylinderGeometry(1, 0.8, 1, 10); rod.translate(0, -0.5, 0);
@@ -53,21 +54,32 @@ class Sheep {
   node(parent) { const g = new THREE.Group(); parent.add(g); this.movers.push(g); return g; }
   limb(parent, r) { const bar = new THREE.Mesh(rod, skin), end = new THREE.Mesh(ball, tip); bar.scale.set(r, 1, r); end.scale.setScalar(r * 1.15); parent.add(bar, end); this.movers.push(bar, end); return { bar, end }; }
   reach({ from, rest, bar, end }, to) { if (rest && this.ready < 1) to = rest.clone().lerp(to, this.ready); tmp.copy(from).sub(to); bar.position.copy(from); bar.scale.y = tmp.length(); bar.quaternion.setFromUnitVectors(UP, tmp.normalize()); end.position.copy(to); }
-  /** 足を置く。k: 歩く足の位置 0 から、定位置での構え 1 まで */
-  stand(k, step = 0) {
-    const [x, y, z] = this.foot; this.legs.forEach((l, i) => { const f = stepOf(step, i); l.from.set(l.s * 0.17, 0.12, z ? 0.2 * k : 0); this.reach(l, V(l.s * lerp(0.17, x, k), lerp(-0.4 + 0.13 * f.y, y, k), lerp(f.z / this.k, z, k))); });
+  /** 足を置く。k: 歩く足の位置 0 から、定位置での構え 1 まで / stride: 歩幅（止まっているときは 0） / rise: 左右の足の、床の高さの差 */
+  stand(k, step = 0, stride = 1, rise = [0, 0]) {
+    const [x, y, z] = this.foot; this.legs.forEach((l, i) => { const f = stepOf(step, i), up = 0.13 * f.y * stride + rise[i] / this.k; l.from.set(l.s * 0.17, 0.12, z ? 0.2 * k : 0); this.reach(l, V(l.s * lerp(0.17, x, k), lerp(-0.4 + up, y, k), lerp((f.z * stride) / this.k, z, k))); });
   }
   /** 入場。w: walkAt の結果 / dx: 親のグループの横のずれ / carry: 楽器を持って歩く */
   walk(w, dx, carry) {
     const g = this.group, k = smooth(w.settle); this.ready = carry ? 1 : this.play; if (k >= 1) { g.position.copy(this.at); g.rotation.y = this.turn; if (!this.home) { this.stand(1); this.home = true; } return; }
-    this.home = false; const hop = Math.sin(k * Math.PI) * (this.foot[2] ? 0.22 : 0), sway = Math.sin(w.step * Math.PI * 2) * (1 - k); g.position.set(lerp(w.x - dx, this.at.x, k), lerp(w.y + HIP, this.at.y, k) + hop, lerp(w.z, this.at.z, k)); g.rotation.y = w.face + Math.atan2(Math.sin(this.turn - w.face), Math.cos(this.turn - w.face)) * k;
-    this.stand(k, w.step); this.body.position.y += 0.05 * Math.abs(sway); this.body.rotation.z += 0.05 * sway; if (!carry) this.arms.forEach((a, i) => { this.ready = 0; const to = a.rest.clone(); to.z += (i ? 0.24 : -0.24) * sway; to.y += 0.04 * Math.abs(sway); const keep = a.rest; a.rest = null; this.reach(a, to); a.rest = keep; });
+    this.home = false; const hop = Math.sin(k * Math.PI) * (this.foot[2] ? 0.22 : 0), sway = Math.sin(w.step * Math.PI * 2) * (1 - k) * (w.stride ?? 1); g.position.set(lerp(w.x - dx, this.at.x, k), lerp(w.y + HIP, this.at.y, k) + hop, lerp(w.z, this.at.z, k)); g.rotation.y = w.face + Math.atan2(Math.sin(this.turn - w.face), Math.cos(this.turn - w.face)) * k;
+    this.stand(k, w.step, w.stride, w.rise); this.body.position.y += 0.05 * Math.abs(sway); this.body.rotation.z += 0.05 * sway; if (!carry) this.arms.forEach((a, i) => { this.ready = 0; const to = a.rest.clone(); to.z += (i ? 0.24 : -0.24) * sway; to.y += 0.04 * Math.abs(sway); const keep = a.rest; a.rest = null; this.reach(a, to); a.rest = keep; });
+  }
+  /** 手を、構えに関係なくその場所へ伸ばす */
+  hand(i, to) { const a = this.arms[i], keep = a.rest; a.rest = null; this.reach(a, to); a.rest = keep; }
+  /** 締めくくり。c: closingAt の結果（退場したら null） */
+  close(c, dx, carry) {
+    this.group.visible = !!c; if (!c) return; this.walk(c, dx, carry); const k = 1 - smooth(c.settle), B = this.body, H = this.head;
+    // おじぎは腰から深く曲げ、手は膝の前へ下ろす。振る手は客席側
+    H.rotation.y *= 1 - k; H.rotation.x = lerp(H.rotation.x, 0.05 + 0.35 * c.bow, k); H.rotation.z += 0.08 * c.swing * c.wave; B.rotation.x = lerp(B.rotation.x, (carry ? 0.72 : 1) * c.bow, k); B.rotation.y *= 1 - k; B.position.z = -0.12 * c.bow; B.rotation.z += 0.04 * c.swing * c.wave;
+    // 楽器を持つ羊は、隣の羊に重ならないように棹を立てる
+    let neck = null; if (carry) { const { axe, tilt, at, grip } = carry, z = lerp(axe.rotation.z, tilt, k); axe.rotation.z = z; neck = V(at[0] + grip * Math.cos(z), at[1] + grip * Math.sin(z), 0.68); }
+    this.arms.forEach((a, i) => { const s = i ? 1 : -1, to = a.end.position.clone(); if (neck && i) to.lerp(neck, k); if (!carry) to.lerp(tmp.set(s * 0.3, 0.3, 0.5), c.bow); if (i === c.hand) to.lerp(tmp.set(s * (0.62 + 0.17 * c.swing), 1.2 - 0.04 * Math.abs(c.swing), 0.2), c.wave); this.hand(i, to); });
   }
   /** 舞台の座標 → この羊の座標 */
   local(x, y, z) { return V(x, y, z).sub(this.at).applyAxisAngle(UP, -this.turn).divideScalar(this.k); }
   /** 体と頭を拍に合わせて揺らし、ときどきまばたきする */
   groove(beat, now, amount, phase = 0) {
-    const w = Math.sin((Math.PI * beat) / 2 + phase), hop = lift(beat); this.body.position.y = 0.03 * hop * amount; this.body.rotation.z = 0.05 * w * amount;
+    const w = Math.sin((Math.PI * beat) / 2 + phase), hop = lift(beat); this.body.position.set(0, 0.03 * hop * amount, 0); this.body.rotation.x = 0; this.body.rotation.z = 0.05 * w * amount;
     this.head.rotation.set(0.05 + 0.12 * (1 - hop) * amount, this.look + 0.12 * Math.sin(beat * 0.2 + phase) * amount, 0.1 * w * amount); const t = frac(now / 4300 + phase); this.eyes.scale.y = amount && t < 0.035 ? 0.12 : 1;
   }
 }
@@ -89,7 +101,7 @@ export class SheepBand {
       for (const x of [0, -0.14]) mesh(g, cube(0.055, 0.17, 0.03), dark, [x, 0, 0.11]); mesh(g, cube(0.05, 0.17, 0.035), steel, [-0.28, 0, 0.115]); for (const [x, y] of [[-0.24, -0.2], [-0.35, -0.17]]) { const k = mesh(g, ball, steel, [x, y, 0.11]); k.scale.setScalar(0.028); }
       for (let i = 0; i < strings; i++) mesh(g, cube(long + 0.41, 0.006, 0.006), steel, [(long - 0.15) / 2, 0.044 * (i / (strings - 1) - 0.5), 0.142]); for (let i = 0; i < 4; i++) mesh(g, ball, steel, [end + 0.025 + i * peg * 2.5, 0.09, 0.1]).scale.setScalar(peg); return g;
     };
-    this.axe = electric(this.guitar, { at: [-0.06, 0.32, 0.5], tilt: 0.34, color: '#0fa63f', glow: '#0a8a32', long: 0.95, strings: 3, peg: 0.018 }); electric(this.bass, { at: [-0.1, 0.3, 0.5], tilt: BASS_TILT, color: '#c07c4c', glow: '#74401e', size: 1.12, long: 1.24, strings: 4, peg: 0.026 });
+    this.axe = electric(this.guitar, { at: [-0.06, 0.32, 0.5], tilt: 0.34, color: '#0fa63f', glow: '#0a8a32', long: 0.95, strings: 3, peg: 0.018 }); this.bassAxe = electric(this.bass, { at: [-0.1, 0.3, 0.5], tilt: BASS_TILT, color: '#c07c4c', glow: '#74401e', size: 1.12, long: 1.24, strings: 4, peg: 0.026 });
     // コーラス。譜面台の後ろに並び、1匹に1本ずつスタンドマイクを置く。片手はスタンドに添える
     const pole = (a, b, r, mat) => { const d = b.clone().sub(a), m = mesh(chorus, new THREE.CylinderGeometry(r, r, d.length(), 12), mat, a.clone().lerp(b, 0.5).toArray()); m.quaternion.setFromUnitVectors(UP, d.normalize()); return m; };
     this.chorus = ['#ff8fb8', '#ffa53a', '#b48cff'].map((bow, i) => {
@@ -106,14 +118,15 @@ export class SheepBand {
     this.movers = [this.piano, this.guitar, this.bass, this.drum, this.conga, ...this.chorus].flatMap((s) => s.movers);
   }
 
-  /** S: 「スタート」からの時間 / set: 画面に合わせた配置 */
-  update(beat, now, calm, S, set, tm, shape = 0, solo = 0) {
+  /** S: 「スタート」からの時間 / set: 画面に合わせた配置 / hush: 演奏をやめる度合い 0〜1 / O: 締めくくりが始まってからの時間 */
+  update(beat, now, calm, S, set, tm, shape = 0, solo = 0, hush = 0, O = -1) {
     tint(shape); for (const s of [this.piano, this.guitar, this.bass, this.drum, this.conga, ...this.chorus]) s.morph(shape);
     const begun = playing(S, tm, calm), first = playing(S, tm, calm, 'drum'), all = [['piano', this.piano, 0], ['guitar', this.guitar, 0], ['bass', this.bass, 0], ['drum', this.drum, this.drum.group.parent.position.x], ['conga', this.conga, this.conga.group.parent.position.x], ...this.chorus.map((c, i) => ['chorus' + i, c, c.group.parent.position.x])];
     // 構えるのは、音楽の始まる直前
-    for (const [who, s] of all) { s.play = calm ? 1 : smooth(S, tm.start.music - 420, tm.start.music); s.ready = who === 'guitar' || who === 'bass' ? 1 : s.play; }
-    this.perform(begun > 0 ? lerp(Math.floor(beat) + 0.5, beat, begun) : 0.5, now, calm, begun, solo * begun, first > 0 ? beat : 0.5, first, fillAt(calm ? 1e9 : S - tm.start.music));
-    for (const [who, s, dx] of all) s.walk(walkAt(who, S, set, tm, calm), dx, who === 'guitar' || who === 'bass');
+    for (const [who, s] of all) { s.play = calm ? 1 : smooth(S, tm.start.music - 420, tm.start.music) * (O >= 0 ? 1 - smooth(O, 0, 700) : 1); s.ready = who === 'guitar' || who === 'bass' ? 1 : s.play; }
+    this.perform(begun > 0 ? lerp(Math.floor(beat) + 0.5, beat, begun) : 0.5, now, calm, begun * (1 - hush), solo * begun, first > 0 ? beat : 0.5, first * (1 - hush), fillAt(calm ? 1e9 : S - tm.start.music));
+    for (const s of this.sticks) s.visible = O < 0;      // ばちは置いていく
+    for (const [who, s, dx] of all) { const carry = who === 'guitar' || who === 'bass'; if (O >= 0) s.close(closingAt(who, O, set), dx, carry && (s === this.guitar ? { axe: this.axe, tilt: 0.85, at: [-0.06, 0.32], grip: 0.6 } : { axe: this.bassAxe, tilt: 1, at: [-0.1, 0.3], grip: 0.74 })); else { s.group.visible = true; s.walk(walkAt(who, S, set, tm, calm), dx, carry); } }
   }
   perform(beat, now, calm, begun, solo, drumBeat, first, fill) {
     const { piano, guitar, bass, drum } = this, on = calm ? 0 : begun; if (calm) beat = 0.5;
@@ -124,6 +137,7 @@ export class SheepBand {
     // ソロの間は、棹を立てて体を反らし、左手が棹の上を動き回る。音を伸ばすところでは顔を上げて弦を揺らす
     this.axe.rotation.z = tilt; guitar.body.rotation.x = -0.36 * q * lead.arch; guitar.body.rotation.y = q * (0.16 + 0.22 * Math.sin((Math.PI * beat) / 4)); guitar.body.rotation.z += q * (0.1 * lead.arch + 0.07 * Math.sin((Math.PI * beat) / 4)); guitar.body.position.y += 0.05 * q * lift(beat); guitar.head.rotation.x = lerp(guitar.head.rotation.x, 0.22 * lift(beat) - 0.5 * lead.bend, q); guitar.head.rotation.y = lerp(guitar.head.rotation.y, 0.45 * (1 - lead.bend), q);
     guitar.reach(guitar.arms[0], V(-0.1, 0.33 + lerp(0.13 * down * on, 0.055 * lead.pick, q), 0.72)); guitar.reach(guitar.arms[1], V(-0.06 + held * Math.cos(tilt) - 0.05 * q * lead.bend * Math.sin(tilt), 0.3 + held * Math.sin(tilt) + 0.05 * q * lead.bend, 0.68));
+    this.bassAxe.rotation.z = BASS_TILT;
     // ベース: 右手は1拍に1回ずつ弦をはじき、左手は2拍ごとに押さえる場所を変える
     bass.groove(beat, now, on, 3.4); const reach = [0.62, 0.8, 0.7, 0.94][((Math.floor(beat / 2) % 4) + 4) % 4];
     bass.reach(bass.arms[0], V(-0.13 + 0.05 * lift(beat) * on, 0.27 + 0.07 * lift(beat) * on, 0.72)); bass.reach(bass.arms[1], V(-0.1 + reach * Math.cos(BASS_TILT), 0.28 + reach * Math.sin(BASS_TILT), 0.68));

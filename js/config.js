@@ -148,13 +148,9 @@ export function fill(template, values) {
 const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ja', { granularity: 'grapheme' }) : null;
 export const graphemes = (s) => (segmenter ? Array.from(segmenter.segment(s), (x) => x.segment) : Array.from(s));
 
-/** パネルのマスに分ける。全角は1文字で1マス、半角は2文字で1マス。全角の英数字は半角として扱う */
+/** パネルのマスに分ける。全角も半角も1文字で1マス。半角カナは全角に直す（濁点を1文字に数えないため） */
 export function cellsOf(text) {
-  const out = []; let open = false;
-  for (const ch of graphemes(String(text).trim().replace(/[０-９Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)))) {
-    const half = /^[ -~｡-ﾟ]$/.test(ch); if (half && open) { out[out.length - 1] += ch; open = false; } else { out.push(ch); open = half; }
-  }
-  return out;
+  return graphemes(String(text).trim().replace(/[｡-ﾟ]+/g, (t) => t.normalize('NFKC')));
 }
 
 export function normalizeText(s) {

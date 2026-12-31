@@ -138,9 +138,20 @@ export class Drones {
 
   /** いまの場面 from から次の to へ、t(0〜1) まで進んだか */
   phase(G, tm) {
+    if (G === Infinity) return { from: 0, to: 0, t: 0 };      // 見出しで止まっている
     const { morph } = tm.droneShow, F = this.frames, total = F.reduce((s, f) => s + f.hold + morph, 0);
     let c = Math.max(0, G - tm.finale.signature) % total, i = 0; while (i < F.length - 1 && c >= F[i].hold + morph) { c -= F[i].hold + morph; i++; }
     return { from: i, to: (i + 1) % F.length, t: clamp((c - F[i].hold) / morph) };
+  }
+  /** 音楽が終わった時刻 G から、残りの場面を短めに見せて見出しへ進む予定。[実際の経過, 場面の時刻, 長さ] の並びと、見出しに着くまでのミリ秒 */
+  homeward(G, tm) {
+    const { morph } = tm.droneShow, F = this.frames, total = F.reduce((s, f) => s + f.hold + morph, 0), legs = []; let c = Math.max(0, G - tm.finale.signature) % total, i = 0, r = 0, s = G;
+    while (i < F.length - 1 && c >= F[i].hold + morph) { c -= F[i].hold + morph; i++; } if (i === 0 && c <= F[0].hold) return { legs, ms: 0 };
+    for (let most = 700; i < F.length; i++, c = 0, most = 1100) {
+      if (c < F[i].hold) { const keep = Math.min(most, F[i].hold - c); legs.push([r, s, keep]); r += keep; s += F[i].hold - c; c = F[i].hold; }
+      const go = F[i].hold + morph - c; legs.push([r, s, go]); r += go; s += go;
+    }
+    return { legs, ms: r };
   }
   /** 見えている場面の番号と濃さ */
   showing(G, tm) { const { from, to, t } = this.phase(G, tm); return t < 0.5 ? { i: from, a: 1 - smooth(t, 0.25, 0.5) } : { i: to, a: smooth(t, 0.5, 0.75) }; }
@@ -161,7 +172,7 @@ export class Drones {
     const hover = (d, k) => [Math.sin(now * 0.0013 + d.a * 50) * k, Math.cos(now * 0.0011 + d.b * 50) * k];
 
     if (show && this.fleet) {
-      const { from, to, t } = this.phase(G, tm), at = gt.signature;
+      const { from, to, t } = this.phase(v.D, tm), at = gt.signature;
       for (const d of this.fleet) {
         const A = d.at[from], B = d.at[to];
         if (reduced) {

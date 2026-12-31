@@ -13,7 +13,8 @@ export function checkCard(d, config) {
     for (const k of TEXT_KEYS) { card[k] = normalizeText(d.card[k]); if (checkText(k, card[k], config.limits)) throw 0; }
     // 未知の曲IDだけが問題なら、文面は残して無音にする
     card.musicId = config.audio.tracks.some((t) => t.id === d.card.musicId) ? d.card.musicId : 'silent';
-    card.news = checkNews(d.card.news, config.limits, true); if (!card.news) throw 0;
+    const l = config.limits; card.news = checkNews(d.card.news, { ...l, newsHeadline: { ...l.newsHeadline, maxChars: l.newsHeadline.maxChars * 2 } }, true);      // 半角2文字を1マスに数えていたころのカードも開けるようにする
+    if (!card.news) throw 0;
     return { card, locale: d.locale };
   } catch { return { error: true }; }
 }
