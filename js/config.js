@@ -134,13 +134,10 @@ export async function loadConfig(url = './newyear.config.json') {
 
 /* ---------- 文字 ---------- */
 
-/** 「%name%」を受取人の名前にする。空欄なら「みなさん」。後ろに「さん」などが続くときは、名前の側の敬称を外して重ならないようにする */
+/** 「%name%」を、入力された受取人の名前にそのまま置き換える（敬称や空白は判断しない）。空欄のときだけ、後ろの敬称ごと「みなさん」にする */
 export function withName(text, recipient) {
   const to = String(recipient ?? '').trim();
-  return String(text).replace(/[%％][\s　]*(?:name|ｎａｍｅ)[\s　]*[%％](さん|さま|様|くん|君|ちゃん|殿|先生)?/gi, (m, title = '') => {
-    if (!to) return 'みなさん';
-    const name = to.replace(/(?<=[^\x00-\x7f])[\s　]+(?=[^\x00-\x7f])/g, ''); return (title ? name.replace(/[\s　]*(さん|さま|様|くん|君|ちゃん|殿|先生)$/, '') || name : name) + title;
-  });
+  return String(text).replace(/[%％][\s　]*(?:name|ｎａｍｅ)[\s　]*[%％](さん|さま|様|くん|君|ちゃん|殿|先生)?/gi, (m, title = '') => (to ? to + title : 'みなさん'));
 }
 
 /** テンプレートに一度だけ値を差し込む。入力値の中の {…} は再解釈しない。 */
