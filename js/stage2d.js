@@ -1,8 +1,9 @@
 // 3D描画を使えない環境向けの簡易描画。操作と演出の順序は本編と同じ。
-import { MARK, WALL, wallMarks, wallY, launchPad, drumName, BOARD, CHORUS, LIFT, PASS, WALK, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
+import { MARK, WALL, wallMarks, wallY, launchPad, drumName, BOARD, CHORUS, DECK, PASS, WALK, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
 import { HIP, foot, playing, walkAt } from './entrance.js';
 import { morphAt, robotAt } from './robot.js';
 import { dogAt } from './dog.js';
+import { ROCKET, girth, rocketAt } from './rocket.js';
 import { parade } from './parade.js';
 import { fillAt, soloAt } from './solo.js';
 import { satelliteAt, satelliteCanvas } from './satellite.js';
@@ -69,6 +70,18 @@ export class Stage2D {
       poly([[-0.24, f + 1.01, back + 0.13], [0.09, f + 1.01, back + 0.13], [0.09, f + 1.01, back + wide - 0.13], [-0.24, f + 1.01, back + wide - 0.13]], '#f8f6ec'); beam(-0.28, x0, f + 0.84, f + 1.0, back + wide, ink);
       beam(-1.03, -0.49, f + 0.46, f + 0.57, back + wide / 2, ink); for (const x of [-1.0, -0.57]) beam(x, x + 0.05, f, f + 0.48, back + wide / 2, ink); }
     // 羊の楽団
+    // ロケット
+    { const r = rocketAt(v.run, sets); if (r) {
+      const { R, BODY, TALL, DOOR, DOOR_H } = ROCKET, o = P(sets.up, RISER.y + r.y, DECK.z), ground = P(sets.up, RISER.y, DECK.z), k = o.s, soft = (x, y, rad, c, a) => { const q = g.createRadialGradient(x, y, 0, x, y, rad); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }, shape = (pts, c) => { g.beginPath(); for (const [x, y] of pts) g.lineTo(x * k, -y * k); g.closePath(); g.fillStyle = c; g.fill(); };
+      g.save(); g.beginPath(); g.rect(0, 0, w, ground.y + 0.12 * k); g.clip(); g.translate(o.x, o.y); g.rotate(-r.sway);
+      if (r.flame > 0.01) { const f = r.flame * (1 + 0.12 * Math.sin(v.run / 23)); g.globalCompositeOperation = 'lighter'; soft(0, 0.4 * k, 2.2 * k, '255,190,100', 0.7 * r.flame); shape([[-0.62, -0.1], [0.62, -0.1], [0, -0.1 - 2.8 * f]], 'rgba(255,154,46,.75)'); shape([[-0.36, -0.1], [0.36, -0.1], [0, -0.1 - 1.8 * f]], 'rgba(255,243,176,.9)'); g.globalCompositeOperation = 'source-over'; }
+      shape([[-0.6, 0.1], [0.6, 0.1], [0.8, -0.35], [-0.8, -0.35]], '#23282c'); for (const s of [-1, 1]) shape([[s * R * 0.9, 1.7], [s * (R + 0.4), 1.1], [s * (R + 0.58), 0], [s * (R + 0.25), 0], [s * R * 0.9, 0.4]], '#0b7a3b');
+      const side = (y0, y1) => { const ys = Array.from({ length: 13 }, (_, i) => lerp(y0, y1, i / 12)); return [...ys.map((y) => [-girth(y), y]), ...ys.reverse().map((y) => [girth(y), y])]; }, sheen = g.createLinearGradient(-R * k, 0, R * k, 0); sheen.addColorStop(0, '#aebfb6'); sheen.addColorStop(0.4, '#f6faf7'); sheen.addColorStop(1, '#9fb3a8');
+      shape([[-R, 0], [R, 0], [R, BODY], [-R, BODY]], sheen); shape(side(BODY, 4.35), sheen); shape(side(4.35, TALL), '#0b7a3b'); shape([[-R, BODY - 0.05], [R, BODY - 0.05], [R, BODY + 0.06], [-R, BODY + 0.06]], '#0b7a3b');
+      g.beginPath(); g.arc(0, -3.6 * k, 0.3 * k, 0, 7); g.fillStyle = '#050a0c'; g.fill(); g.lineWidth = 0.09 * k; g.strokeStyle = '#0b7a3b'; g.stroke();
+      const d = DOOR * r.door; shape([[-DOOR - 0.03, 0], [-DOOR + 0.03, 0], [-DOOR + 0.03, DOOR_H], [-DOOR - 0.03, DOOR_H]], '#7dffd8'); shape([[DOOR - 0.03, 0], [DOOR + 0.03, 0], [DOOR + 0.03, DOOR_H], [DOOR - 0.03, DOOR_H]], '#7dffd8'); shape([[-0.012, 0], [0.012, 0], [0.012, DOOR_H], [-0.012, DOOR_H]], '#8fa399'); if (d > 0) shape([[-d, 0], [d, 0], [d, DOOR_H], [-d, DOOR_H]], '#124a30');
+      g.restore(); if (r.dust > 0 && r.dust < 1) { const e = 1 - (1 - r.dust) ** 2; for (let i = 0; i < 10; i++) { const a = i * 2.399; soft(ground.x + Math.cos(a) * (0.9 + 2.5 * e) * k, ground.y - (0.2 + 0.5 * e) * k + Math.sin(a) * 0.3 * k, (0.6 + 1.1 * e) * k, '223,242,230', 0.4 * Math.min(1, r.dust / 0.12) * (1 - r.dust)); } }
+    } }
     const metal = morphAt(v.run, sets) >= 0.5, bt = playing(S, tm, calm) ? v.beat : 0.5, dt = playing(S, tm, calm, 'drum') ? v.beat : 0.5;
     /** 定位置に着くまでは歩く姿、着いたら q の位置で演奏する姿を描く */
     const player = (who, q, o) => {
@@ -107,7 +120,7 @@ export class Stage2D {
       const X = BOARD.w / 2 - 0.19, Y = BOARD.h / 2 - 0.19; for (let i = 0; i < 34; i++) { const x = lerp(-X, X, i / 33); dot(P(x + sets.board.x, by + Y, BOARD.z), 0.055, i); dot(P(x + sets.board.x, by - Y, BOARD.z), 0.055, -i); } for (let i = 1; i < 17; i++) { const y = lerp(-Y, Y, i / 17); dot(P(sets.board.x - X, by + y, BOARD.z), 0.055, i); dot(P(sets.board.x + X, by + y, BOARD.z), 0.055, -i); }
     }
     // 4足歩行ロボット
-    const rising = v.run >= 0 && v.run < LIFT.ms, hide = () => { g.save(); g.beginPath(); g.rect(0, 0, w, P(0, RISER.y, LIFT.z).y); g.clip(); };      // せり上がる間は、床より下を隠す
+    const inDoor = (ok, draw) => { if (!ok) return draw(); const { DOOR, DOOR_H, R } = ROCKET, r = rocketAt(v.run, sets), a = P(sets.up - DOOR * r.door, RISER.y + DOOR_H, DECK.z + R), b = P(sets.up + DOOR * r.door, RISER.y, DECK.z + R); g.save(); g.beginPath(); g.rect(a.x, a.y, b.x - a.x, b.y - a.y); g.clip(); draw(); g.restore(); };      // ロケットの中にいる間は、開いた扉の中だけに描く
     const drawDog = () => { const dog = dogAt(v.run, sets); if (!dog) return;
       const K = WALK.SIZE, line = (pts, r, c) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = P(...p); g.lineWidth = r * K * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c) => { const q = P(...p); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * K * q.s, 0, 7); g.fill(); };
       const cp = Math.cos(dog.pitch), sp = Math.sin(dog.pitch), at = (f, u, r = 0) => { const a = (f * cp - u * sp) * K; return [dog.x + dog.fx * a - dog.fz * r, dog.y + (u * cp + f * sp) * K, dog.z + dog.fz * a + dog.fx * r]; }, back = dog.fz < -0.5;
@@ -121,6 +134,6 @@ export class Stage2D {
       arm(order[0]); order.forEach(leg); line([bot.hip, bot.neck], 0.29 + 0.1 * Math.abs(face), '#f1f5f3'); if (face > 0.3) disc([lerp(bot.hip[0], bot.neck[0], 0.72) - 0.1, lerp(bot.hip[1], bot.neck[1], 0.72), 0], 0.05, '#19c653'); arm(order[1]);
       disc(bot.head, 0.165, '#f1f5f3'); const c = Math.cos(bot.tilt), q = Math.sin(bot.tilt), eye = (z) => [bot.head[0] - c * 0.09, bot.head[1] + q * 0.09, z]; disc(eye(0), 0.09 + 0.02 * Math.abs(face), '#050a0c'); if (face > 0.3) for (const z of [-0.045, 0.045]) disc(eye(z), 0.024, '#7dffd8'); else disc(eye(0), 0.035, '#7dffd8');
     };
-    if (rising) hide(); drawDog(); drawBot(); if (rising) g.restore();
+    if (v.run >= 0) { inDoor(v.run < sets.dog.start + 250, drawDog); inDoor(v.run < DECK.out + 250, drawBot); }
   }
 }

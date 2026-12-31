@@ -1,8 +1,9 @@
-// ヒューマノイドの立体。関節の位置（robot.js）に合わせて部品を並べる。
+// ロボット2体とロケットの立体。関節の位置（robot.js）に合わせて部品を並べる。
 import * as THREE from 'three';
-import { LIFT, PASS, RISER, WALK } from './set.js';
+import { DECK, PASS, RISER, WALK } from './set.js';
 import { DOG, dogAt } from './dog.js';
 import { ARM, robotAt } from './robot.js';
+import { ROCKET, girth, rocketAt } from './rocket.js';
 
 const std = (color, roughness, metalness, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra }), shell = std('#f1f5f3', 0.24, 0.35, { emissive: '#b8d8c8', emissiveIntensity: 0.12 }), joint = std('#23282c', 0.4, 0.7), light = std('#7dffd8', 0.3, 0, { emissive: '#3dffc4', emissiveIntensity: 1.6 }), chest = std('#04701f', 0.5, 0, { emissive: '#009a1e', emissiveIntensity: 0.7 }), visor = std('#050a0c', 0.08, 0.4), ball = new THREE.SphereGeometry(1, 20, 14);
 const put = (to, geo, mat, x = 0, y = 0, z = 0, s = [1, 1, 1]) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(...s); to.add(m); return m; };
@@ -36,15 +37,35 @@ export class Robot {
     });
   }
 }
-/** 2体がせり上がる奥の段の床。暗い穴と、光る枠 */
-export class Lift {
-  constructor() {
-    const G = this.group = new THREE.Group(); G.visible = false; this.glow = new THREE.MeshStandardMaterial({ color: '#eafff2', emissive: '#c8ffd8', emissiveIntensity: 2.2, transparent: true }); this.dark = new THREE.MeshBasicMaterial({ color: '#010503', transparent: true });
-    this.pads = [[0.68, 0.68], [0.5, 1.14]].map(([w, l]) => { const p = new THREE.Group(); G.add(p); put(p, new THREE.BoxGeometry(w * 2, 0.012, l * 2), this.dark); for (const s of [-1, 1]) { put(p, new THREE.BoxGeometry(w * 2 + 0.08, 0.03, 0.05), this.glow, 0, 0.01, s * l); put(p, new THREE.BoxGeometry(0.05, 0.03, l * 2), this.glow, s * w, 0.01, 0); } return p; });
+/** 2体を運ぶロケット。原点は底の中央で、扉は客席側 */
+export class Rocket {
+  constructor(glow) {
+    const G = this.group = new THREE.Group(), { R, BODY, TALL, DOOR, DOOR_H } = ROCKET, a = Math.asin(DOOR / R), two = THREE.DoubleSide; G.visible = false;
+    const white = std('#f3f7f4', 0.28, 0.25, { side: two, emissive: '#b8d8c8', emissiveIntensity: 0.1 }), green = std('#0b7a3b', 0.35, 0.2, { side: two, emissive: '#0a5a2c', emissiveIntensity: 0.25 }), inside = new THREE.MeshBasicMaterial({ color: '#0c3a26', side: THREE.BackSide });
+    const tube = (r, h, from, len, mat, y, to = G) => put(to, new THREE.CylinderGeometry(r, r, h, 48, 1, true, from, len), mat, 0, y + h / 2, 0), lathe = (y0, y1, mat) => put(G, new THREE.LatheGeometry(Array.from({ length: 25 }, (_, i) => { const y = y0 + ((y1 - y0) * i) / 24; return new THREE.Vector2(Math.max(0.001, girth(y)), y); }), 48), mat);
+    tube(R, DOOR_H, a, Math.PI * 2 - a * 2, white, 0); tube(R, BODY - DOOR_H, 0, Math.PI * 2, white, DOOR_H); lathe(BODY, 4.35, white); lathe(4.35, TALL, green);
+    tube(R - 0.05, BODY, 0, Math.PI * 2, inside, 0); for (const y of [0.01, BODY - 0.02]) put(G, new THREE.CylinderGeometry(R - 0.03, R - 0.03, 0.02, 40), joint, 0, y, 0);
+    for (const [y, r] of [[BODY + 0.02, 0.05], [4.35, 0.03]]) put(G, new THREE.TorusGeometry(girth(y), r, 10, 48), green, 0, y, 0).rotation.x = Math.PI / 2;
+    // 扉は左右に分かれ、胴に沿って横へ動く
+    this.doors = [-1, 1].map((s) => { const g = new THREE.Group(); G.add(g); tube(R + 0.025, DOOR_H, s < 0 ? -a - 0.02 : 0.006, a + 0.014, white, 0, g); return [g, s * (a + 0.03)]; });
+    for (const s of [-1, 1]) put(G, new THREE.BoxGeometry(0.05, DOOR_H, 0.05), light, s * DOOR, DOOR_H / 2, Math.sqrt(R * R - DOOR * DOOR) + 0.03);
+    // 丸い窓
+    { const y = 3.6, w = new THREE.Group(); w.position.set(0, y, girth(y) + 0.01); w.rotation.x = -Math.atan2(girth(y - 0.1) - girth(y + 0.1), 0.2); G.add(w); put(w, new THREE.CylinderGeometry(0.27, 0.27, 0.06, 32), visor).rotation.x = Math.PI / 2; put(w, new THREE.TorusGeometry(0.29, 0.055, 12, 36), green); }
+    // 尾翼と噴射口
+    const fin = new THREE.Shape(); fin.moveTo(0, 1.7); fin.quadraticCurveTo(0.5, 1.2, 0.62, 0.02); fin.lineTo(0.3, 0.02); fin.quadraticCurveTo(0.2, 0.35, 0, 0.42); fin.closePath(); const finGeo = new THREE.ExtrudeGeometry(fin, { depth: 0.09, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2 }); finGeo.translate(R - 0.04, 0, -0.045);
+    for (const t of [0.08, 0.92, 1.3, 1.7]) put(G, finGeo, green).rotation.y = t * Math.PI;
+    put(G, new THREE.CylinderGeometry(0.6, 0.85, 0.4, 32, 1, true), std('#23282c', 0.4, 0.7, { side: two }), 0, -0.2, 0);
+    // 炎と光と煙
+    const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: two }; this.fire = [['#ff9a2e', 0.62, 2.7, 0.6], ['#fff3b0', 0.36, 1.7, 0.9]].map(([color, r, h, o]) => { const geo = new THREE.ConeGeometry(r, h, 28, 1, true); geo.rotateX(Math.PI); geo.translate(0, -h / 2, 0); const m = put(G, geo, new THREE.MeshBasicMaterial({ color, opacity: o, ...add }), 0, -0.25, 0); m.userData.o = o; return m; });
+    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: '#ffc46a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); G.add(this.glow);
+    this.smoke = new THREE.Group(); this.smoke.visible = false; this.puffs = Array.from({ length: 18 }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: '#eefaf2', transparent: true, depthWrite: false })); this.smoke.add(s); return [s, i * 2.399, 0.7 + 0.3 * ((i * 7) % 5) / 4]; });
   }
   update(run, set) {
-    const on = run >= 0 ? Math.min(1, run / 200) * Math.min(1, Math.max(0, (LIFT.ms + 900 - run) / 700)) : 0; this.group.visible = on > 0; if (!on) return;
-    [set.up.bot, set.up.dog].forEach((x, i) => this.pads[i].position.set(x, RISER.y + 0.012, LIFT.z)); this.glow.opacity = on; this.dark.opacity = Math.min(1, run / 200) * Math.min(1, Math.max(0, (LIFT.ms - run) / 350));
+    const p = rocketAt(run, set); this.group.visible = this.smoke.visible = !!p; if (!p) return; const at = [set.up, RISER.y, DECK.z];
+    this.group.position.set(at[0], at[1] + p.y, at[2]); this.group.rotation.z = p.sway; this.doors.forEach(([g, w]) => { g.rotation.y = w * p.door; });
+    const f = p.flame, wave = 1 + 0.1 * Math.sin(run / 23) + 0.07 * Math.sin(run / 37); this.fire.forEach((m, i) => { m.visible = f > 0.01; m.scale.set(0.7 + 0.3 * f, Math.max(0.01, f * (i ? 2 - wave : wave)), 0.7 + 0.3 * f); m.material.opacity = m.userData.o * f; });
+    this.glow.visible = f > 0.01; this.glow.position.y = -0.5; this.glow.scale.setScalar(4.2 * wave); this.glow.material.opacity = 0.75 * f;
+    const u = p.dust, e = 1 - (1 - u) ** 2; this.smoke.visible = u > 0 && u < 1; this.puffs.forEach(([s, a, k]) => { const d = 0.9 + 2.5 * e * k; s.position.set(at[0] + Math.cos(a) * d, at[1] + 0.25 + 0.55 * e * k, at[2] + Math.sin(a) * d * 0.7); s.scale.setScalar((1.3 + 2.2 * e) * k); s.material.opacity = 0.95 * Math.min(1, u / 0.12) * (1 - u); });
   }
 }
 

@@ -1,6 +1,6 @@
-// ヒューマノイドの動き。奥の段からせり上がって前へ歩き、その場で1回バック転し、右の階段を下りて、手前の床を左の袖までバック転で横切る。
+// ヒューマノイドの動き。ロケットから降りて前へ歩き、その場で1回バック転し、右の階段を下りて、手前の床を左の袖までバック転で横切る。
 // 体を横から見た平面で関節の位置を計算し、3D と簡易表示の両方で使う。体から見て -x が顔の向き、y は床からの高さ。
-import { LIFT, PASS, RISER, clamp, lerp, smooth, smoother } from './set.js';
+import { DECK, PASS, RISER, clamp, lerp, smooth, smoother } from './set.js';
 import { TREAD, arc, footfalls, place, slope as ground, trail } from './gait.js';
 
 /** 腕の骨1本の長さ */
@@ -83,14 +83,14 @@ function walking({ tr, steps }, t) {
 
 /** 動きの予定表。set（配置）ごとに1回作る */
 export function botPlan(set) {
-  const x0 = set.up.bot, x1 = x0 + STRIDE * SIZE, xEnd = (LEAP / 2 + STRIDE) * SIZE, xs = xEnd + 0.3, r = 0.8, top = LIFT.front, floor = PASS.LANE;
+  const x0 = set.up, x1 = x0 + STRIDE * SIZE, xEnd = (LEAP / 2 + STRIDE) * SIZE, xs = xEnd + 0.3, r = 0.8, top = DECK.front, floor = PASS.LANE;
   const steps = (tr, shift) => footfalls(tr, { cycle: (z) => (onStairs(z) ? TREAD * 2 : 2.1), lags: [() => 0, () => 0.5], duty: (z) => (onStairs(z) ? 0.52 : 0.56), shift, stop: true });
-  const a = trail([[x0, LIFT.z], [x0, top]], () => 2.4, { stop: true, soft: 6 }), curve = Array.from({ length: 21 }, (_, i) => [lerp(xs, xEnd, smoother(i / 20)), lerp(0.7, floor, i / 20)]);
+  const a = trail([[x0, DECK.z], [x0, top]], () => 2.4, { stop: true, soft: 6 }), curve = Array.from({ length: 21 }, (_, i) => [lerp(xs, xEnd, smoother(i / 20)), lerp(0.7, floor, i / 20)]);
   const b = trail([[x1, top], ...arc(xs - r, top + r, r, 1.5, 2), ...curve], (x, z) => (z > STAIR[0] + 0.3 && z < STAIR[1] ? 1.9 : 2.2), { stop: true });
   // 階段では、足が踏み板の真ん中に来るように周期をそろえる
   const probe = steps(b, 0), i = b.pts.findIndex(([, z]) => z >= 0.9 - TREAD * 4.5), shift = (probe.phase(i * 0.05) * 2) % 1 / 2;
   const seq = []; let t = 0; const add = (ms, pose) => { seq.push({ from: t, ms, pose }); t += ms; };
-  add(LIFT.ms, (u) => standing([x0, RISER.y - LIFT.deep * (1 - smoother(u / LIFT.ms)), LIFT.z], Math.PI / 2, 0));
+  add(DECK.out, (u) => (u < DECK.land ? null : standing([x0, RISER.y, DECK.z], Math.PI / 2, 0)));      // 着陸するまでは、ロケットの中で見えない
   add(a.ms, ((w) => (u) => walking(w, u))({ tr: a, steps: steps(a, 0) }));
   add(360, (u) => { const k = u / 360; return standing([x0, RISER.y, top], (Math.PI / 2) * (1 - smoother(k)), smooth(k, 0.25, 1), k); });
   add(SPIN + EASY, (u) => flipping([x0, RISER.y, top], 0, blur(u, easeBoth, single)));
