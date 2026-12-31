@@ -76,7 +76,7 @@
       "audioUnavailable": "音声を再生できないため、映像のみで続けます。",
       "recipientLabel": "受取人のお名前",
       "recipientPlaceholder": "例：山田 花子（空欄でも送れます）",
-      "senderLabel": "贈り主のお名前",
+      "senderLabel": "差出人",
       "senderPlaceholder": "👉 お名前を入力してください",
       "editorHeading": "カスタマイズ developed by Pina Hirano",
       "titleLabel": "見出し",

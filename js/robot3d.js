@@ -4,10 +4,10 @@ import { LIFT, PASS, RISER, WALK } from './set.js';
 import { DOG, dogAt } from './dog.js';
 import { ARM, robotAt } from './robot.js';
 
-const std = (color, roughness, metalness, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra }), shell = std('#f1f5f3', 0.24, 0.35, { emissive: '#b8d8c8', emissiveIntensity: 0.12 }), joint = std('#23282c', 0.4, 0.7), light = std('#7dffd8', 0.3, 0, { emissive: '#3dffc4', emissiveIntensity: 1.6 }), visor = std('#050a0c', 0.08, 0.4), ball = new THREE.SphereGeometry(1, 20, 14);
+const std = (color, roughness, metalness, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra }), shell = std('#f1f5f3', 0.24, 0.35, { emissive: '#b8d8c8', emissiveIntensity: 0.12 }), joint = std('#23282c', 0.4, 0.7), light = std('#7dffd8', 0.3, 0, { emissive: '#3dffc4', emissiveIntensity: 1.6 }), chest = std('#04701f', 0.5, 0, { emissive: '#009a1e', emissiveIntensity: 0.7 }), visor = std('#050a0c', 0.08, 0.4), ball = new THREE.SphereGeometry(1, 20, 14);
 const put = (to, geo, mat, x = 0, y = 0, z = 0, s = [1, 1, 1]) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(...s); to.add(m); return m; };
 /** 胴。原点は腰で、顔の向きは -x */
-export function buildTorso(T) { put(T, new THREE.CapsuleGeometry(0.15, 0.2, 6, 18), shell, 0, 0.42, 0, [0.88, 1, 1.42]); put(T, new THREE.CapsuleGeometry(0.095, 0.16, 5, 14), joint, 0, 0.17, 0, [1, 1, 1.25]); put(T, new THREE.CapsuleGeometry(0.11, 0.05, 5, 14), shell, 0, 0.0, 0, [1, 0.85, 1.5]); put(T, ball, light, -0.128, 0.47, 0, [0.022, 0.05, 0.05]); put(T, new THREE.CylinderGeometry(0.05, 0.05, 0.14, 12), joint, 0, 0.66, 0); }
+export function buildTorso(T) { put(T, new THREE.CapsuleGeometry(0.15, 0.2, 6, 18), shell, 0, 0.42, 0, [0.88, 1, 1.42]); put(T, new THREE.CapsuleGeometry(0.095, 0.16, 5, 14), joint, 0, 0.17, 0, [1, 1, 1.25]); put(T, new THREE.CapsuleGeometry(0.11, 0.05, 5, 14), shell, 0, 0.0, 0, [1, 0.85, 1.5]); put(T, ball, chest, -0.128, 0.47, 0, [0.022, 0.05, 0.05]); put(T, new THREE.CylinderGeometry(0.05, 0.05, 0.14, 12), joint, 0, 0.66, 0); }
 /** 頭。原点は頭の中心 */
 export function buildHead(H) { put(H, ball, shell, 0, 0.02, 0, [0.15, 0.175, 0.145]); put(H, ball, visor, -0.05, 0.025, 0, [0.115, 0.1, 0.122]); for (const s of [-1, 1]) { put(H, ball, light, -0.157, 0.035, s * 0.045, [0.012, 0.024, 0.02]); put(H, new THREE.CylinderGeometry(0.045, 0.045, 0.03, 16), joint, 0.01, 0.02, s * 0.145).rotation.x = Math.PI / 2; } }
 

@@ -25,9 +25,8 @@ button{cursor:pointer;background:none;border:0;touch-action:manipulation}
 [data-state=WAIT_START] #intro{opacity:1}
 /* 名前と見出しはドローンが描く。文字そのものは読み上げ用に透明で置き、描けない環境でだけ見せる */
 #drones{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#introName,#signature{white-space:pre;font-family:var(--led);font-weight:500;color:transparent}
-#introName.plain,#signature.plain{color:var(--gold);text-shadow:0 2px 3px #1a0e00cc,0 0 .35em #ffb23a80}
-#introName{line-height:1.15}
+#signature{white-space:pre;font-family:var(--led);font-weight:500;color:transparent}
+#signature.plain{color:var(--gold);text-shadow:0 2px 3px #1a0e00cc,0 0 .35em #ffb23a80}
 #introLine{font-weight:700;padding:0 16px;text-wrap:balance;word-break:auto-phrase;text-shadow:0 1px 3px #000c,0 0 14px #001030}
 
 /* 発表 */

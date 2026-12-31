@@ -118,7 +118,7 @@ export class Stage2D {
     const drawBot = () => {
       const bot = robotAt(v.run, sets); if (!bot) return; const K = PASS.SIZE, J = (p) => P(...bot.world(p)), line = (pts, r, c) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = J(p); g.lineWidth = r * K * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c) => { const q = J(p); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * K * q.s, 0, 7); g.fill(); };
       const face = Math.sin(bot.yaw), order = Math.cos(bot.yaw) >= 0 ? [0, 1] : [1, 0], arm = (i) => { const s = bot.sides[i], n = [...bot.neck, s.elbow[2]]; line([n, s.elbow, s.hand], 0.1, i === order[0] ? '#c3cfca' : '#f1f5f3'); for (const p of [s.elbow, s.hand]) disc(p, 0.06, '#23282c'); }, leg = (i) => { const s = bot.sides[i]; line([[...bot.hip, s.foot[2] * 0.8], s.knee, s.foot], 0.16, i === order[0] ? '#d3ddd9' : '#e6edea'); for (const p of [s.knee, s.foot]) disc(p, 0.065, '#23282c'); };
-      arm(order[0]); order.forEach(leg); line([bot.hip, bot.neck], 0.29 + 0.1 * Math.abs(face), '#f1f5f3'); arm(order[1]);
+      arm(order[0]); order.forEach(leg); line([bot.hip, bot.neck], 0.29 + 0.1 * Math.abs(face), '#f1f5f3'); if (face > 0.3) disc([lerp(bot.hip[0], bot.neck[0], 0.72) - 0.1, lerp(bot.hip[1], bot.neck[1], 0.72), 0], 0.05, '#19c653'); arm(order[1]);
       disc(bot.head, 0.165, '#f1f5f3'); const c = Math.cos(bot.tilt), q = Math.sin(bot.tilt), eye = (z) => [bot.head[0] - c * 0.09, bot.head[1] + q * 0.09, z]; disc(eye(0), 0.09 + 0.02 * Math.abs(face), '#050a0c'); if (face > 0.3) for (const z of [-0.045, 0.045]) disc(eye(z), 0.024, '#7dffd8'); else disc(eye(0), 0.035, '#7dffd8');
     };
     if (rising) hide(); drawDog(); drawBot(); if (rising) g.restore();

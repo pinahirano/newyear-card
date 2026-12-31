@@ -153,22 +153,12 @@ export class Drones {
   }
 
   render(v, tm, pad) {
-    const { T, S, G, now } = v, { g, w, h, sets, reduced } = this, gt = tm.finale, scene = tm.scene.intro;
-    const intro = sets.intro && S < 1300, show = G >= 0;
-    if (!intro && !show && !this.dirty) return;
-    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, w, h); this.dirty = !!(intro || show);
+    const { G, now } = v, { g, w, h, reduced } = this, gt = tm.finale;
+    const show = G >= 0;
+    if (!show && !this.dirty) return;
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, w, h); this.dirty = show;
     g.globalCompositeOperation = 'lighter';
     const hover = (d, k) => [Math.sin(now * 0.0013 + d.a * 50) * k, Math.cos(now * 0.0011 + d.b * 50) * k];
-
-    if (intro) for (const d of sets.intro.dots) {
-      const size = sets.intro.gap * 3.5, jig = Math.min(0.7, sets.intro.gap * 0.12);
-      if (reduced) { this.led(d, d.x, d.y, size, S < 0 ? smooth(T, 200, 900) : 1 - smooth(S, 0, 400), 0, 1); continue; }
-      // 左右の空から飛来し、到着画面の表示時刻までに隊列を組む
-      const k = ease(clamp((T - d.a * scene * 0.24) / (scene * 0.7))), side = d.x < w / 2 ? -1 : 1, arc = Math.sin(k * Math.PI);
-      let x = lerp(w / 2 + side * w * (0.35 + d.b * 0.45), d.x, k), y = lerp(-h * 0.06 + d.c * h * 0.5, d.y, k) - arc * h * 0.05 * (d.d - 0.3), al = smooth(k, 0, 0.12);
-      if (S >= 0) { const q = clamp((S - d.b * 320) / 950), e = q * q; x += (d.x - w / 2) * e * 0.9 + (d.a - 0.5) * w * 0.25 * e; y -= e * h * (0.35 + d.c * 0.35); al *= 1 - smooth(q, 0.45, 1); }
-      if (al <= 0) continue; const [jx, jy] = hover(d, jig); this.led(d, x + jx, y + jy, size, al, now, k);
-    }
 
     if (show && this.fleet) {
       const { from, to, t } = this.phase(G, tm), at = gt.signature;

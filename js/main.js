@@ -12,7 +12,7 @@ import { Board } from './board.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
-const ui = Object.fromEntries(['app', 'stage', 'drones', 'intro', 'introName', 'introLine', 'confetti', 'opening', 'startBtn', 'tapNext', 'skipBtn', 'when', 'live', 'title', 'message', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'drumBtn', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(['app', 'stage', 'drones', 'intro', 'introLine', 'confetti', 'opening', 'startBtn', 'tapNext', 'skipBtn', 'when', 'live', 'title', 'message', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'drumBtn', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
 
 const config = await loadConfig();
 const tm = config.timingMs;
@@ -202,11 +202,8 @@ function layout() {
   // 到着画面
   drones.resize(W, H, devicePixelRatio || 1); confetti.resize(W, H, devicePixelRatio || 1); opening.resize(W, H, devicePixelRatio || 1);
   const led = (el, key, L, cy, color) => el.classList.toggle('plain', !drones.setText(key, L, lf, LW, W / 2, cy, color));
-  const name = layoutText(toName('introName'), { family: lf, weight: LW, size: (W < H ? 0.085 : 0.1) * H, maxW: W < 600 ? wide : Math.min(clear, W * 0.86) });
-  const top = Math.max(0.11 * H, safeT + (W < 600 ? 58 : 8) + name.height / 2);
-  ui.introName.textContent = name.lines.join('\n'); Object.assign(ui.introName.style, { fontSize: px(name.size), top: px(top) }); led(ui.introName, 'intro', name, top, ledName);
   const line = clamp(0.034 * H, 16, 32); ui.introLine.style.fontSize = px(line);
-  opening.fit(top + name.height / 2 + 4, H * 0.91 - 58 - line * 1.4 - H * 0.03 - 14);
+  opening.fit(Math.max(0.05 * H, safeT + (W < 600 ? 58 : 8)), H * 0.91 - 58 - line * 1.4 - H * 0.03 - 14);
   ui.introLine.style.top = px(opening.bottom + H * 0.03 + ui.introLine.offsetHeight / 2);
 
   // 完成画面。ドローンが同じ場所で、見出し → 受取人の名前 → メッセージ → 贈り主の名前 の順に描く（受取人が空欄なら introNameEmpty の言葉）。
