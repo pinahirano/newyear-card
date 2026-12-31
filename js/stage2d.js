@@ -50,8 +50,9 @@ export class Stage2D {
     // 羊の楽団
     const bt = calm ? 0.5 : v.beat, hop = (b) => Math.abs(Math.sin(Math.PI * b));
     sheep(g, P(-0.98, 1.0, RING.z), { beat: bt, bow: '#ffcf4a', side: 1, feet: [[0.32, -0.42], [0.42, -0.38]], hands: [[0.66, 0.26 + 0.12 * hop(bt)], [0.7, 0.26 + 0.12 * hop(bt + 0.5)]] });
-    sheep(g, P(-2.9, 0.92, RING.z), { beat: bt, bow: '#1fae4b', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.1, 0.32 + 0.1 * Math.cos(6.283 * bt)], [0.52, 0.5]],
-      prop: (at, s) => { const [x, y] = at(-0.08, 0.3); g.save(); g.translate(x, y); g.rotate(-0.34); g.scale(s, -s); g.fillStyle = '#12a844'; g.beginPath(); guitarBody(g); g.fill(); const bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(x - W / 2, y - H / 2, W, H); }; bar(0.55, 0, 0.95, 0.08, '#e3b878'); bar(1.11, 0.015, 0.2, 0.13, '#12a844'); for (const x of [0, -0.14]) bar(x, 0, 0.055, 0.17, '#15110f'); bar(-0.28, 0, 0.05, 0.17, '#e9efec'); g.restore(); } });
+    const electric = (px, py, tilt, color, k, long) => (at, s) => { const [x, y] = at(px, py); g.save(); g.translate(x, y); g.rotate(-tilt); g.scale(s, -s); g.fillStyle = color; g.save(); g.scale(k, k); g.beginPath(); guitarBody(g); g.fill(); g.restore(); const bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(x - W / 2, y - H / 2, W, H); }; bar(0.075 + long / 2, 0, long, 0.08, '#e3b878'); bar(0.16 + long, 0.015, 0.2 * k, 0.13, color); for (const x of [0, -0.14]) bar(x, 0, 0.055, 0.17, '#15110f'); bar(-0.28, 0, 0.05, 0.17, '#e9efec'); g.restore(); };
+    sheep(g, P(-2.9, 0.92, RING.z), { beat: bt, bow: '#1fae4b', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.1, 0.32 + 0.1 * Math.cos(6.283 * bt)], [0.52, 0.5]], prop: electric(-0.08, 0.3, 0.34, '#12a844', 1, 0.95) });
+    sheep(g, P(3.12, 0.92, -2.0), { beat: bt, bow: '#e0312f', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.12, 0.27 + 0.07 * hop(bt)], [0.48, 0.68]], prop: electric(-0.1, 0.28, 0.6, '#d8232a', 1.12, 1.24) });
     // コーラス。1匹ずつ、譜面台の後ろで、スタンドマイクに向かって歌う
     for (const [i, bow] of ['#ff8fb8', '#ffa53a', '#b48cff'].entries()) {
       const x = sets.chorus + (i - 1) * CHORUS.gap, w = 0.08 * Math.sin((Math.PI * bt) / 2), y = RISER.y, z = -6.6;

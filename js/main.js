@@ -26,7 +26,7 @@ const copy = () => config.copy[locale];
 
 /* ---------- 時計と状態 ---------- */
 // now は 20000 から始める（早送りで開始時刻をさかのぼっても負にならないように）
-// t0: カードを開いた / s0: 「発表スタート」/ g0: 発表が終わった。いずれも now の値（まだなら -1）
+// t0: カードを開いた / s0: 「スタート」/ g0: 発表が終わった。いずれも now の値（まだなら -1）
 const clock = { now: 2e4, t0: -1, s0: -1, g0: -1 };
 let state = 'LOAD', fired = new Set(), stage = null, manual = false, last = 0, usedKeyboard = false, geo = null, shots = [], lap = 0;
 // 発表の進み具合。list: 発表する順のニュース / rank: いま見せている1件 { item, s: 始めた時刻, f: 確定, e: 次へ }

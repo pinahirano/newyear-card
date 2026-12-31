@@ -1,10 +1,11 @@
-// 羊の楽団。ピアノ、ギター、ドラム、コーラス3匹が、曲の拍（beat）に合わせて演奏する。
+// 羊の楽団。ピアノ、ギター、ベース、ドラム、コーラス3匹が、曲の拍（beat）に合わせて演奏する。
 import * as THREE from 'three';
 import { CHORUS, guitarBody } from './set.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), tmp = V(0, 0, 0), std = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
 const ball = new THREE.SphereGeometry(1, 14, 10), rod = new THREE.CylinderGeometry(1, 0.8, 1, 10); rod.translate(0, -0.5, 0);
 const wool = std('#fffdf4', 0.95, { emissive: '#cfe0cf', emissiveIntensity: 0.16 }), face = std('#f0c9a4', 0.75, { emissive: '#8a5a3a', emissiveIntensity: 0.4 }), pink = std('#f09a9a', 0.8), dark = std('#1b1512', 0.35), hoof = std('#3b2a22', 0.6), horn = std('#c79a4e', 0.6);
+const BASS_TILT = 0.6;
 const frac = (x) => x - Math.floor(x), lift = (b) => Math.abs(Math.sin(Math.PI * b));
 
 /** 楕円体の表面に毛玉を並べる */
@@ -50,18 +51,23 @@ class Sheep {
 }
 
 export class SheepBand {
-  /** stage: ピアノとギターを置くグループ / kit: ドラム一式のグループ / chorus: コーラスの譜面台のグループ / drum: ドラムの基準点 */
+  /** stage: ピアノ、ギター、ベースを置くグループ / kit: ドラム一式のグループ / chorus: コーラスの譜面台のグループ / drum: ドラムの基準点 */
   constructor(stage, kit, chorus, { floor, drum: [X, Y, Z] }) {
     const mesh = (parent, geo, mat, p, r = [0, 0, 0]) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.rotation.set(...r); parent.add(m); return m; };
     this.piano = new Sheep({ at: [-0.98, floor + 0.7, -2.68], turn: Math.PI / 2 - 0.25, look: -0.75, foot: [0.17, -0.42, 0.5], bow: '#ffcf4a' });
     this.guitar = new Sheep({ at: [-3.0, floor + 0.62, -2.15], turn: 0.1, foot: [0.2, -0.4, 0], bow: '#1fae4b', look: 0.1 }); this.keys = floor + 1.02;
+    this.bass = new Sheep({ at: [3.12, floor + 0.62, -2.0], turn: -0.1, foot: [0.2, -0.4, 0], bow: '#e0312f', look: -0.12 });
     this.drum = new Sheep({ at: [X, Y + 0.8, Z - 0.95], foot: [0.24, -0.52, 0.42], bow: '#5ab8ff', shades: true });
-    stage.add(this.piano.group, this.guitar.group); kit.add(this.drum.group); mesh(kit, new THREE.CylinderGeometry(0.34, 0.3, 0.72, 20), hoof, [X, Y + 0.36, Z - 0.95]);
-    // 緑色のエレキギター。棹は右上へ
-    const g = this.guitar.node(this.guitar.body), cube = (w, h, d) => new THREE.BoxGeometry(w, h, d), green = std('#0fa63f', 0.22, { emissive: '#0a8a32', emissiveIntensity: 0.35 }), neck = std('#e3b878', 0.45), steel = std('#e9efec', 0.25), shape = new THREE.Shape(); guitarBody(shape); g.position.set(-0.06, 0.32, 0.5); g.rotation.z = 0.34;
-    mesh(g, new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelThickness: 0.02, bevelSize: 0.018, bevelSegments: 3, curveSegments: 14 }), green, [0, 0, 0]); mesh(g, cube(0.95, 0.075, 0.045), neck, [0.55, 0, 0.115]); mesh(g, cube(0.2, 0.13, 0.04), green, [1.11, 0.015, 0.1]);
-    for (const x of [0, -0.14]) mesh(g, cube(0.055, 0.17, 0.03), dark, [x, 0, 0.11]); mesh(g, cube(0.05, 0.17, 0.035), steel, [-0.28, 0, 0.115]); for (const [x, y] of [[-0.24, -0.2], [-0.35, -0.17]]) { const k = mesh(g, ball, steel, [x, y, 0.11]); k.scale.setScalar(0.028); }
-    for (const y of [-0.022, 0, 0.022]) mesh(g, cube(1.36, 0.006, 0.006), steel, [0.4, y, 0.142]); for (let i = 0; i < 4; i++) mesh(g, ball, steel, [1.05 + i * 0.045, 0.09, 0.1]).scale.setScalar(0.018);
+    stage.add(this.piano.group, this.guitar.group, this.bass.group); kit.add(this.drum.group); mesh(kit, new THREE.CylinderGeometry(0.34, 0.3, 0.72, 20), hoof, [X, Y + 0.36, Z - 0.95]);
+    // 緑色のエレキギターと、赤いエレキベース。棹は右上へ。ベースは棹が長く、弦は4本で糸巻きが大きい
+    const cube = (w, h, d) => new THREE.BoxGeometry(w, h, d), neck = std('#e3b878', 0.45), steel = std('#e9efec', 0.25);
+    const electric = (sheep, { at, tilt, color, glow, size = 1, long, strings, peg }) => {
+      const g = sheep.node(sheep.body), paint = std(color, 0.22, { emissive: glow, emissiveIntensity: 0.35 }), shape = new THREE.Shape(), end = 0.075 + long; guitarBody(shape); g.position.set(...at); g.rotation.z = tilt;
+      mesh(g, new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelThickness: 0.02, bevelSize: 0.018, bevelSegments: 3, curveSegments: 14 }), paint, [0, 0, 0]).scale.set(size, size, 1); mesh(g, cube(long, 0.075, 0.045), neck, [0.075 + long / 2, 0, 0.115]); mesh(g, cube(0.2 * size, 0.13, 0.04), paint, [end + 0.085 * size, 0.015, 0.1]);
+      for (const x of [0, -0.14]) mesh(g, cube(0.055, 0.17, 0.03), dark, [x, 0, 0.11]); mesh(g, cube(0.05, 0.17, 0.035), steel, [-0.28, 0, 0.115]); for (const [x, y] of [[-0.24, -0.2], [-0.35, -0.17]]) { const k = mesh(g, ball, steel, [x, y, 0.11]); k.scale.setScalar(0.028); }
+      for (let i = 0; i < strings; i++) mesh(g, cube(long + 0.41, 0.006, 0.006), steel, [(long - 0.15) / 2, 0.044 * (i / (strings - 1) - 0.5), 0.142]); for (let i = 0; i < 4; i++) mesh(g, ball, steel, [end + 0.025 + i * peg * 2.5, 0.09, 0.1]).scale.setScalar(peg);
+    };
+    electric(this.guitar, { at: [-0.06, 0.32, 0.5], tilt: 0.34, color: '#0fa63f', glow: '#0a8a32', long: 0.95, strings: 3, peg: 0.018 }); electric(this.bass, { at: [-0.1, 0.3, 0.5], tilt: BASS_TILT, color: '#d8232a', glow: '#a01218', size: 1.12, long: 1.24, strings: 4, peg: 0.026 });
     // コーラス。譜面台の後ろに並び、1匹に1本ずつスタンドマイクを置く。片手はスタンドに添える
     const pole = (a, b, r, mat) => { const d = b.clone().sub(a), m = mesh(chorus, new THREE.CylinderGeometry(r, r, d.length(), 12), mat, a.clone().lerp(b, 0.5).toArray()); m.quaternion.setFromUnitVectors(UP, d.normalize()); return m; };
     this.chorus = ['#ff8fb8', '#ffa53a', '#b48cff'].map((bow, i) => {
@@ -73,16 +79,19 @@ export class SheepBand {
     // ばち
     const wood = std('#f0cf98', 0.5); this.sticks = [0, 1].map(() => { const m = new THREE.Mesh(rod, wood); m.scale.set(0.03, 1, 0.03); this.drum.body.add(m); this.drum.movers.push(m); return m; });
     this.hits = { cymbal: this.drum.local(X - 0.95, Y + 1.72, Z - 0.05), tomL: this.drum.local(X - 0.3, Y + 1.38, Z), tomR: this.drum.local(X + 0.25, Y + 1.39, Z), crash: this.drum.local(X + 0.9, Y + 1.79, Z - 0.05) };
-    this.movers = [this.piano, this.guitar, this.drum, ...this.chorus].flatMap((s) => s.movers);
+    this.movers = [this.piano, this.guitar, this.bass, this.drum, ...this.chorus].flatMap((s) => s.movers);
   }
 
   update(beat, now, calm) {
-    const { piano, guitar, drum } = this, on = calm ? 0 : 1; if (calm) beat = 0.5;
+    const { piano, guitar, bass, drum } = this, on = calm ? 0 : 1; if (calm) beat = 0.5;
     // ピアノ: 両手が交互に鍵盤をたたき、少しずつ場所を移る
     piano.groove(beat, now, on, 0); [0, 1].forEach((i) => { const b = beat + i * 0.5, n = Math.floor(b), slide = ((n * (i ? 5 : 3)) % 4) * 0.07; piano.reach(piano.arms[i], piano.local(-0.08, this.keys + 0.16 * lift(b), i ? -2.98 + slide : -2.5 + slide)); });
     // ギター: 右手でかき鳴らし、左手は2拍ごとに押さえる場所を変える
     guitar.groove(beat, now, on, 1.2); const down = Math.cos(Math.PI * beat * 2), pos = [0.55, 0.72, 0.62, 0.86][((Math.floor(beat / 4) % 4) + 4) % 4], c = Math.cos(0.34), s = Math.sin(0.34);
     guitar.reach(guitar.arms[0], V(-0.1, 0.33 + 0.13 * down * on, 0.72)); guitar.reach(guitar.arms[1], V(-0.06 + pos * c, 0.3 + pos * s, 0.68));
+    // ベース: 右手は1拍に1回ずつ弦をはじき、左手は2拍ごとに押さえる場所を変える
+    bass.groove(beat, now, on, 3.4); const reach = [0.62, 0.8, 0.7, 0.94][((Math.floor(beat / 2) % 4) + 4) % 4];
+    bass.reach(bass.arms[0], V(-0.13 + 0.05 * lift(beat) * on, 0.27 + 0.07 * lift(beat) * on, 0.72)); bass.reach(bass.arms[1], V(-0.1 + reach * Math.cos(BASS_TILT), 0.28 + reach * Math.sin(BASS_TILT), 0.68));
     // コーラス: そろって左右に揺れ、2拍ごとに口を開ける。スタンドに添えていないほうの手も一緒に振る
     this.chorus.forEach((c, i) => {
       c.groove(beat, now, on, 0); if (on) c.eyes.scale.y = frac(now / 4300 + i * 0.31) < 0.035 ? 0.12 : 1;

@@ -154,8 +154,6 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     for (const [x, yy, z, r, h] of [[-0.3, 1.22, 0, 0.2, 0.22], [0.25, 1.22, 0, 0.22, 0.24], [-0.85, 0.62, 0.1, 0.25, 0.42], [0.85, 0.7, 0.1, 0.23, 0.18]]) { cyl(r, r, h, shell, X + x, y + yy, Z + z).rotation.x = 0.15; cyl(r, r, 0.02, skin, X + x, y + yy + h / 2 + 0.01, Z + z).rotation.x = 0.15; }
     for (const [x, h, r] of [[-1.05, 1.65, 0.34], [1.0, 1.72, 0.36], [-1.4, 1.1, 0.24]]) { const c = cyl(0.03, r, 0.05, brass, X + x, y + h, Z); c.rotation.z = x > 0 ? 0.18 : -0.18; cyl(0.016, 0.016, h, chrome, X + x, y + h / 2, Z); }
     this.kit = pack(mark); this.band = new SheepBand(G, this.kit, this.chorus, { floor: f, drum: [X, y, Z] });
-    // ブームマイク
-    mark = G.children.length; for (const [x, d] of [[5.15, -1], [-3.7, -1]]) { cyl(0.018, 0.018, 1.9, matte, x, y + 0.95, -7.3); cyl(0.17, 0.2, 0.04, matte, x, y + 0.02, -7.3); const arm = cyl(0.014, 0.014, 1.7, matte, x + d * 0.4, y + 2.0, -7.3); arm.rotation.z = -d * 1.25; const mic = cyl(0.05, 0.04, 0.2, matte, x + d * 1.22, y + 2.27, -7.3); mic.rotation.z = -d * 1.25; if (x > 0) this.conga.add(...G.children.slice(mark)); }
   }
 
   buildFloor() {

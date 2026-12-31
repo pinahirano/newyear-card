@@ -96,7 +96,7 @@
       "lineLimit": "{field}は{max}行以内にしてください。",
       "loadFailed": "通信できず、カードを読み込めませんでした。少し待ってから、再読み込みしてください。",
       "invalidLink": "カードの情報を読み取れないため、標準のカードを表示します。",
-      "startButton": "発表スタート ▶",
+      "startButton": "スタート ▶",
       "nextAction": "次へ進む",
       "skipButton": "最後へ ▶▶",
       "rankRead": "第{rank}位、{headline}。{date}。",
