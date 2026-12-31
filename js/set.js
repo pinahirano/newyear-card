@@ -53,6 +53,15 @@ export function solveSet(asp) {
     final: { x: 0, y: finalY, h: finalH },
   };
 }
+/** 奥の袖の壁。右側の輪郭 [x, y]（左側は左右反対）と奥行き。wallY: 縦画面では、ロゴが入るように少し高くする */
+export const WALL = { z: -11.6, line: [[4.3, 5.4], [8.2, 8.3], [30, 8.7], [30, 2.8], [4.3, 2.8]] };
+export const wallY = (y, narrow) => (narrow ? 2.8 + (y - 2.8) * 1.28 : y);
+/** 壁に控えめに描く、左の Asteria のロゴと右の題字。x: 中心までの横の距離 / w: 横幅 / tall: 横幅に対する高さ / rows: 画像の上から使う割合（題字は「2027」を除く） */
+export function wallMarks(narrow) {
+  const [x, y, w] = narrow ? [5.95, 6.3, 1.95] : [9.5, 6.95, 3.9];
+  return [{ src: 'asteria.png', x: -x, y, w, tall: 0.277, rows: 1 }, { src: 'title.png?v=2', x, y, w: w * 1.05, tall: 292 / 1289, rows: 292 / 484 }];
+}
+export const MARK = { color: '#d9ffe2', alpha: 0.32 };
 /** グランドピアノ。x0: 鍵盤側の端 / back: 奥の長い辺の z / top: 床から縁まで / open: 大屋根を開く角度 */
 export const PIANO = { x0: 0.1, len: 2.85, wide: 1.5, back: -3.43, top: 1.18, open: 0.7 };
 /** 胴の輪郭 [x, 奥からの距離]。手前の鍵盤側から、曲がった側板、尻、奥の長い辺の順。k で内側へ縮める。3D と簡易表示の両方で使う */

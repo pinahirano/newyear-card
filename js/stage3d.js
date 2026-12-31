@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { FOV, TAN2, BOARD, RISER, RING, STAIRS, KIT, CHORUS, CONGA, clamp, lerp, smooth, smoother, rng, solveSet, cameraPose, boardLift, project } from './set.js';
+import { FOV, TAN2, BOARD, RISER, RING, STAIRS, KIT, CHORUS, CONGA, clamp, lerp, smooth, smoother, rng, MARK, WALL, wallMarks, wallY, solveSet, cameraPose, boardLift, project } from './set.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 import { SheepBand } from './sheep.js';
@@ -135,7 +135,12 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     for (let i = 0; i < 64; i++) { const a = (i / 64) * Math.PI * 2, p = at(0.93, a); pts.push([p[0], p[1] + 0.05, p[2] + 0.03, i / 8, 0.55, 0]); }
     // 奥の袖。内側へ向かって斜めに下がる
     this.wing = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: this.u, vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}', fragmentShader: `uniform float time,power,flash,dim;varying vec3 w;void main(){float g=smoothstep(3.,9.,w.y);vec3 c=mix(vec3(.02,.36,.15),vec3(.004,.10,.06),g)+vec3(.20,.60,.12)*exp(-pow((w.y-4.9)/.7,2.))*.42;gl_FragColor=vec4(c*(.10+.56*power+.3*flash)*dim,1.);${OUT}}` });
-    for (const s of [-1, 1]) { const p = new THREE.Shape([[4.3, 5.4], [8.2, 8.3], [30, 8.7], [30, 2.8], [4.3, 2.8]].map(([x, y]) => new THREE.Vector2(x * s, y))); add(new THREE.ShapeGeometry(p), this.wing, 0, 0, -11.6); for (const [[x0, y0], [x1, y1]] of [[[4.3, 5.4], [8.2, 8.3]], [[8.2, 8.3], [30, 8.7]]]) { const L = Math.hypot(x1 - x0, y1 - y0), m = add(new THREE.BoxGeometry(L, 0.09, 0.1), lacquer, (s * (x0 + x1)) / 2, (y0 + y1) / 2, -11.55); m.rotation.z = s * Math.atan2(y1 - y0, x1 - x0); } for (let i = 0; i < 22; i++) pts.push([s * (5 + i * 0.95), 4.9, -11.4, i / 7, 2.4, i % 3 === 1 ? 2 : 0]); }
+    const W = this.wallG = new THREE.Group(); G.add(W); for (const s of [-1, 1]) { const p = new THREE.Shape(WALL.line.map(([x, y]) => new THREE.Vector2(x * s, y))), face = add(new THREE.ShapeGeometry(p), this.wing, 0, 0, WALL.z); W.add(face); for (const [[x0, y0], [x1, y1]] of [[WALL.line[0], WALL.line[1]], [WALL.line[1], WALL.line[2]]]) { const L = Math.hypot(x1 - x0, y1 - y0), m = add(new THREE.BoxGeometry(L, 0.09, 0.1), lacquer, (s * (x0 + x1)) / 2, (y0 + y1) / 2, WALL.z + 0.05); m.rotation.z = s * Math.atan2(y1 - y0, x1 - x0); W.add(m); } for (let i = 0; i < 22; i++) pts.push([s * (5 + i * 0.95), 4.9, -11.4, i / 7, 2.4, i % 3 === 1 ? 2 : 0]); }
+    // 壁のロゴと題字。画像を読み終えてから出す
+    this.markMat = []; this.marks = wallMarks(false).map((o) => {
+      const mat = new THREE.MeshBasicMaterial({ color: MARK.color, transparent: true, opacity: 0, depthWrite: false }), m = add(new THREE.PlaneGeometry(1, 1), mat, 0, 0, WALL.z + 0.04); this.markMat.push(mat);
+      new THREE.TextureLoader().load(new URL('../assets/' + o.src, import.meta.url).href, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.repeat.y = o.rows; t.offset.y = 1 - o.rows; mat.map = t; mat.needsUpdate = true; }); return m;
+    });
     // 手すり
     for (const s of [-1, 1]) { for (const y of [0.45, 0.85, 1.2]) { const m = add(new THREE.CylinderGeometry(0.025, 0.025, 13, 8), chrome, s * 12, RISER.y + y, -8.4); m.rotation.z = Math.PI / 2; } for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 8), chrome, s * (5.6 + i * 2.5), RISER.y + 0.6, -8.4); }
     G.add(this.bulbs(pts)); this.set.add(G); this.buildBand(add, { lacquer, chrome, std });
@@ -164,7 +169,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
   buildFloor() {
     // 映り込みは、上下を反転した写しを半透明の床の下に置いて表す
     this.robot = new Robot(); this.dog = new Dog(); this.lift = new Lift(); this.set.add(this.robot.group, this.dog.group, this.lift.group); this.mirrorSet = this.set.clone(true); this.mirrorSet.scale.y = -1; this.scene.add(this.mirrorSet);
-    const A = [], B = []; this.set.traverse((o) => A.push(o)); this.mirrorSet.traverse((o) => B.push(o)); this.pairs = [this.boardG, this.halo, this.kit, this.conga, this.chorus, ...this.band.movers, ...this.robot.movers, ...this.dog.movers].map((o) => [o, B[A.indexOf(o)]]);
+    const A = [], B = []; this.set.traverse((o) => A.push(o)); this.mirrorSet.traverse((o) => B.push(o)); this.pairs = [this.wallG, ...this.marks, this.boardG, this.halo, this.kit, this.conga, this.chorus, ...this.band.movers, ...this.robot.movers, ...this.dog.movers].map((o) => [o, B[A.indexOf(o)]]);
     this.floor = new THREE.ShaderMaterial({ transparent: true, uniforms: { ...this.u, solid: { value: 0 } }, vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform float power,flash,solid,dim;varying vec3 w;void main(){vec2 g=abs(fract(w.xz/2.4)-.5);vec2 fw=fwidth(w.xz/2.4);float l=1.-min(smoothstep(0.,fw.x*1.4+.004,.5-g.x),smoothstep(0.,fw.y*1.4+.004,.5-g.y));
  float far=smoothstep(24.,-9.,w.z);vec3 c=mix(vec3(.02,.10,.055),vec3(.06,.34,.17),far)*(.18+.9*power+.35*flash)+vec3(.25,.55,.32)*l*.05*(.3+power);gl_FragColor=vec4(c*dim,mix(mix(.72,.50,far),1.,solid));${OUT}}` });
@@ -192,7 +197,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
   setSign(text) { const c = signCanvas(text, this.style); this.signMat.map?.dispose(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.signMat.map = t; this.signMat.needsUpdate = true; }
 
   resize(w, h, dpr) {
-    Object.assign(this, { w, h, dpr }); const S = this.sets = parade(solveSet(w / h)), n = S.narrow;
+    Object.assign(this, { w, h, dpr }); const S = this.sets = parade(solveSet(w / h)), n = S.narrow; this.wallG.scale.y = wallY(1, n) - wallY(0, n); this.wallG.position.y = wallY(0, n); wallMarks(n).forEach((o, i) => { this.marks[i].position.set(o.x, o.y, WALL.z + 0.04); this.marks[i].scale.set(o.w, o.w * o.tall, 1); });
     this.boardG.position.set(S.board.x, S.board.y, BOARD.z); this.kit.position.x = S.kit - KIT; this.chorus.position.x = S.chorus - CHORUS.x; this.conga.position.x = S.conga - CONGA;
     const top = this.rigY = S.wide.y + S.wide.h * (n ? 0.43 : 0.49); this.rig.position.set(0, top, -8.4); this.beams.forEach((b, i) => { b.pivot.position.x = (i - 3.5) * (n ? 1.75 : 2.7); b.pivot.scale.setScalar(n ? 1.15 : 0.9); });
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.applyTier();
@@ -219,6 +224,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     const p = this.pose = cameraPose(this.sets, v, tm); this.camera.position.set(p.x, p.y, BOARD.z + p.h / TAN2);
     const lift = boardLift(this.sets, v, tm); this.boardG.position.y = this.sets.board.y + lift; this.boardG.visible = lift < this.sets.lift - 0.01;
     u.time.value = calm ? 0 : now / 1000; u.power.value = S < 0 ? 0 : smooth(S, st.lights, st.lights + 1300); u.flash.value = F < 0 ? 0 : smooth(F, 0, 70) * (1 - smooth(F, 160, 1100)) * (calm ? 0.4 : 1);
+    for (const m of this.markMat) m.opacity = m.map ? MARK.alpha * lerp(0.12, 1, u.power.value) : 0;
     const lit = u.power.value, end = G < 0 ? 0 : smoother(G, 0, fi.signature); this.wall.uniforms.dim.value = lerp(1, 0.62, end);
     this.amb.intensity = lerp(0.35, 0.9, lit); this.key.intensity = lerp(0.12, 1.5, lit); this.rim.intensity = lerp(0.2, 1.1, lit); this.scene.environmentIntensity = lerp(0.35, 0.8, lit);
     this.faceMat.color.setScalar(lerp(0.4, 0.88, lit)); this.signMat.color?.setScalar(lerp(0.55, 1, lit));

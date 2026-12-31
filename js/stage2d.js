@@ -1,5 +1,5 @@
 // 3D描画を使えない環境向けの簡易描画。操作と演出の順序は本編と同じ。
-import { BOARD, CHORUS, LIFT, PASS, WALK, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
+import { MARK, WALL, wallMarks, wallY, BOARD, CHORUS, LIFT, PASS, WALK, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
 import { HIP, foot, playing, walkAt } from './entrance.js';
 import { morphAt, robotAt } from './robot.js';
 import { dogAt } from './dog.js';
@@ -48,7 +48,10 @@ export class Stage2D {
     g.globalCompositeOperation = 'lighter'; for (const [i, c] of ['60,190,70', '150,190,30', '20,170,130', '50,160,60', '130,180,40'].entries()) { const x = w * (0.5 + 0.46 * Math.sin(i * 1.9 + time * 0.13)), y = hz * (0.45 + 0.35 * Math.cos(i * 2.3 + time * 0.1)), R = Math.max(w, h) * 0.34, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, `rgba(${c},${0.26 * on})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(0, 0, w, hz + 2); } g.globalCompositeOperation = 'source-over';
     const poly = (pts, c) => { g.beginPath(); for (const [x, y, z] of pts) { const q = P(x, y, z); g.lineTo(q.x, q.y); } g.closePath(); g.fillStyle = c; g.fill(); };
     { const o = satelliteAt(v.orbit, sets.narrow, w / h); if (o) { const W = o.size * h; this.satellite ??= satelliteCanvas(); g.save(); g.globalAlpha = o.alpha; g.translate(o.x * w, o.y * h); g.rotate(-o.turn); g.drawImage(this.satellite, -W / 2, -W / 4, W, W / 2); g.restore(); } }
-    for (const s of [-1, 1]) poly([[4.3, 5.4], [8.2, 8.3], [30, 8.7], [30, 2.8], [4.3, 2.8]].map(([x, y]) => [x * s, y, -11.6]), rgb(8, 92, 44));
+    for (const s of [-1, 1]) poly(WALL.line.map(([x, y]) => [x * s, wallY(y, sets.narrow), WALL.z]), rgb(8, 92, 44));
+    // 壁のロゴと題字
+    this.marks ??= wallMarks(false).map((o) => { const m = new Image(); m.src = new URL('../assets/' + o.src, import.meta.url).href; return m; });
+    wallMarks(sets.narrow).forEach((o, i) => { const m = this.marks[i]; if (!m.naturalWidth) return; const q = P(o.x, o.y, WALL.z), W = o.w * q.s, H = W * o.tall; g.globalAlpha = MARK.alpha * on; g.drawImage(m, 0, 0, m.naturalWidth, m.naturalHeight * o.rows, q.x - W / 2, q.y - H / 2, W, H); g.globalAlpha = 1; });
     poly([[-22, RISER.y, -12], [22, RISER.y, -12], [22, RISER.y, RISER.z], [-22, RISER.y, RISER.z]], rgb(24, 110, 62)); poly([[-22, RISER.y, RISER.z], [22, RISER.y, RISER.z], [22, 0, RISER.z], [-22, 0, RISER.z]], rgb(10, 66, 36)); poly([[-40, 0, RISER.z], [40, 0, RISER.z], [40, 0, 9], [-40, 0, 9]], rgb(26, 120, 70));
     const sh = RISER.y / STAIRS.n, sd = (STAIRS.front - RISER.z) / STAIRS.n; for (const s of [-1, 1]) for (let i = STAIRS.n - 1; i >= 0; i--) { const z = STAIRS.front - i * sd, a = s * STAIRS.x, b = s * (STAIRS.x + STAIRS.w), y = sh * (i + 1); poly([[a, y, z], [b, y, z], [b, y - sh, z], [a, y - sh, z]], rgb(38, 128, 78)); poly([[a, y, z], [b, y, z], [b, y - 0.06, z], [a, y - 0.06, z]], rgb(214, 255, 176)); }
     const open = G < 0 ? 0 : smooth(G, fi.gate - 250, fi.gate + 500), ring = (k, drop = false) => Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * Math.PI * 2, S_ = Math.sin(a); return [Math.cos(a) * RING.rx * k * (drop ? 1.14 : 1), drop ? 0 : RING.y + S_ * RING.rise * k, RING.z - S_ * RING.rz * k + (drop ? 0.55 : 0)]; });
