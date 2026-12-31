@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { FOV, TAN2, BOARD, RISER, RING, STAIRS, KIT, clamp, lerp, smooth, smoother, rng, solveSet, cameraPose, boardLift, project } from './set.js';
+import { FOV, TAN2, BOARD, RISER, RING, STAIRS, KIT, CHORUS, clamp, lerp, smooth, smoother, rng, solveSet, cameraPose, boardLift, project } from './set.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 import { SheepBand } from './sheep.js';
@@ -147,23 +147,23 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     box(0.3, 0.05, 1.2, ivory, -0.06, f + 0.98, -2.68); box(0.34, 0.12, 1.35, black, -0.05, f + 0.86, -2.68); for (const [x, z] of [[0.25, -2.15], [0.25, -3.15], [2.35, -2.35]]) cyl(0.09, 0.06, 0.74, black, x, f + 0.37, z); box(0.6, 0.12, 0.85, black, -0.75, f + 0.55, -2.68); for (const [x, z] of [[-0.98, -2.35], [-0.52, -2.35], [-0.98, -3.0], [-0.52, -3.0]]) box(0.06, 0.5, 0.06, black, x, f + 0.25, z);
     // 譜面台
     const y = RISER.y; const stand = (x, z) => { const m = box(0.78, 0.44, 0.03, matte, x, y + 0.98, z); m.rotation.x = -0.3; cyl(0.018, 0.018, 0.95, matte, x, y + 0.48, z - 0.03); for (const a of [0.4, 2.5, 4.6]) { const l = cyl(0.014, 0.014, 0.42, matte, x + Math.cos(a) * 0.13, y + 0.12, z + Math.sin(a) * 0.13); l.rotation.set(Math.sin(a) * -0.9, 0, Math.cos(a) * 0.9); } };
-    for (let i = 0; i < 6; i++) stand(-3.4 + i * 1.36, -5.9); for (let i = 0; i < 3; i++) stand(-9 + i * 1.5, -6.6);
-    // コンガとドラム。縦画面で位置を変えるので、それぞれまとめておく
+    // コーラスの譜面台、コンガ、ドラム。縦画面で位置を変えるので、それぞれまとめておく
     const G = this.stageG, pack = (from) => { const g = new THREE.Group(); g.add(...G.children.slice(from)); G.add(g); return g; }; let mark = G.children.length;
+    for (const i of [-1, 0, 1]) stand(CHORUS.x + i * CHORUS.gap, -6.6); this.chorus = pack(mark); mark = G.children.length;
     for (const [x, z] of [[5.5, -6.4], [6.1, -6.3], [6.65, -6.7]]) { const p = [[0.2, 0], [0.27, 0.35], [0.33, 0.75], [0.27, 1.12]].map(([r, h]) => new THREE.Vector2(r, h)); add(new THREE.LatheGeometry(p, 28), wood, x, y + 0.1, z); cyl(0.28, 0.28, 0.05, skin, x, y + 1.24, z); cyl(0.29, 0.29, 0.05, chrome, x, y + 1.17, z); }
     this.conga = pack(mark); mark = G.children.length;
     const X = KIT, Z = -6.7, bass = cyl(0.52, 0.52, 0.5, shell, X, y + 0.55, Z); bass.rotation.x = Math.PI / 2; const head = cyl(0.5, 0.5, 0.02, skin, X, y + 0.55, Z + 0.26); head.rotation.x = Math.PI / 2; const hoop = add(new THREE.TorusGeometry(0.52, 0.03, 10, 40), chrome, X, y + 0.55, Z + 0.26); hoop.rotation.z = 0;
     for (const [x, yy, z, r, h] of [[-0.3, 1.22, 0, 0.2, 0.22], [0.25, 1.22, 0, 0.22, 0.24], [-0.85, 0.62, 0.1, 0.25, 0.42], [0.85, 0.7, 0.1, 0.23, 0.18]]) { cyl(r, r, h, shell, X + x, y + yy, Z + z).rotation.x = 0.15; cyl(r, r, 0.02, skin, X + x, y + yy + h / 2 + 0.01, Z + z).rotation.x = 0.15; }
     for (const [x, h, r] of [[-1.05, 1.65, 0.34], [1.0, 1.72, 0.36], [-1.4, 1.1, 0.24]]) { const c = cyl(0.03, r, 0.05, brass, X + x, y + h, Z); c.rotation.z = x > 0 ? 0.18 : -0.18; cyl(0.016, 0.016, h, chrome, X + x, y + h / 2, Z); }
-    this.kit = pack(mark); this.band = new SheepBand(G, this.kit, { floor: f, drum: [X, y, Z] });
+    this.kit = pack(mark); this.band = new SheepBand(G, this.kit, this.chorus, { floor: f, drum: [X, y, Z] });
     // ブームマイク
-    mark = G.children.length; for (const [x, d] of [[5.15, -1], [-4.7, -1]]) { cyl(0.018, 0.018, 1.9, matte, x, y + 0.95, -7.3); cyl(0.17, 0.2, 0.04, matte, x, y + 0.02, -7.3); const arm = cyl(0.014, 0.014, 1.7, matte, x + d * 0.4, y + 2.0, -7.3); arm.rotation.z = -d * 1.25; const mic = cyl(0.05, 0.04, 0.2, matte, x + d * 1.22, y + 2.27, -7.3); mic.rotation.z = -d * 1.25; if (x > 0) this.conga.add(...G.children.slice(mark)); }
+    mark = G.children.length; for (const [x, d] of [[5.15, -1], [-3.7, -1]]) { cyl(0.018, 0.018, 1.9, matte, x, y + 0.95, -7.3); cyl(0.17, 0.2, 0.04, matte, x, y + 0.02, -7.3); const arm = cyl(0.014, 0.014, 1.7, matte, x + d * 0.4, y + 2.0, -7.3); arm.rotation.z = -d * 1.25; const mic = cyl(0.05, 0.04, 0.2, matte, x + d * 1.22, y + 2.27, -7.3); mic.rotation.z = -d * 1.25; if (x > 0) this.conga.add(...G.children.slice(mark)); }
   }
 
   buildFloor() {
     // 映り込みは、上下を反転した写しを半透明の床の下に置いて表す
     this.mirrorSet = this.set.clone(true); this.mirrorSet.scale.y = -1; this.scene.add(this.mirrorSet);
-    const A = [], B = []; this.set.traverse((o) => A.push(o)); this.mirrorSet.traverse((o) => B.push(o)); this.pairs = [this.boardG, this.halo, this.kit, this.conga, ...this.band.movers].map((o) => [o, B[A.indexOf(o)]]);
+    const A = [], B = []; this.set.traverse((o) => A.push(o)); this.mirrorSet.traverse((o) => B.push(o)); this.pairs = [this.boardG, this.halo, this.kit, this.conga, this.chorus, ...this.band.movers].map((o) => [o, B[A.indexOf(o)]]);
     this.floor = new THREE.ShaderMaterial({ transparent: true, uniforms: { ...this.u, solid: { value: 0 } }, vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform float power,flash,solid,dim;varying vec3 w;void main(){vec2 g=abs(fract(w.xz/2.4)-.5);vec2 fw=fwidth(w.xz/2.4);float l=1.-min(smoothstep(0.,fw.x*1.4+.004,.5-g.x),smoothstep(0.,fw.y*1.4+.004,.5-g.y));
  float far=smoothstep(24.,-9.,w.z);vec3 c=mix(vec3(.02,.10,.055),vec3(.06,.34,.17),far)*(.18+.9*power+.35*flash)+vec3(.25,.55,.32)*l*.05*(.3+power);gl_FragColor=vec4(c*dim,mix(mix(.72,.50,far),1.,solid));${OUT}}` });
@@ -192,7 +192,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
 
   resize(w, h, dpr) {
     Object.assign(this, { w, h, dpr }); const S = this.sets = solveSet(w / h), n = S.narrow;
-    this.boardG.position.set(S.board.x, S.board.y, BOARD.z); this.kit.position.x = S.kit - KIT; this.conga.position.x = n ? 4 : 0;
+    this.boardG.position.set(S.board.x, S.board.y, BOARD.z); this.kit.position.x = S.kit - KIT; this.chorus.position.x = S.chorus - CHORUS.x; this.conga.position.x = n ? 4 : 0;
     const top = this.rigY = S.wide.y + S.wide.h * (n ? 0.43 : 0.49); this.rig.position.set(0, top, -8.4); this.beams.forEach((b, i) => { b.pivot.position.x = (i - 3.5) * (n ? 1.75 : 2.7); b.pivot.scale.setScalar(n ? 1.15 : 0.9); });
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.applyTier();
   }

@@ -11,8 +11,8 @@ const TIMING = {
   start: ['title', 'reveal', 'lights', 'zoom', 'zoomEnd', 'first'],
   finale: ['gate', 'pullBack', 'signature', 'greeting'],
 };
-export const CARD_KEYS = ['recipient', 'sender', 'title', 'message', 'musicId'];
-export const TEXT_KEYS = ['recipient', 'sender', 'title', 'message'];
+export const CARD_KEYS = ['recipient', 'sender', 'title', 'message', 'newsTitle', 'musicId'];
+export const TEXT_KEYS = ['recipient', 'sender', 'title', 'message', 'newsTitle'];
 /** 十大ニュース1件の項目名と、文字数の上限（limits）の名前 */
 export const NEWS_KEYS = { headline: 'newsHeadline', date: 'newsDate', comment: 'newsComment' };
 export const RANKS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
@@ -44,7 +44,7 @@ export function validateConfig(c) {
   const e = [];
   const need = (ok, msg) => { if (!ok) e.push(msg); return ok; };
   if (!need(isObj(c), '設定全体がオブジェクトではありません')) return e;
-  need(c.version === 1, 'version は 1 にしてください'); need(Number.isInteger(c.year), 'year は整数にしてください');
+  need(c.version === 1, 'version は 1 にしてください');
   for (const k of ['card', 'copy', 'audio', 'timingMs', 'style', 'limits', 'sharing', 'log']) need(isObj(c[k]), `${k} がありません`);
   if (e.length) return e;
 
@@ -54,7 +54,7 @@ export function validateConfig(c) {
     for (const k of Object.keys(DEFAULTS.copy.ja)) need(typeof dict[k] === 'string', `copy.${loc}.${k} がありません`);
   }
   for (const k of CARD_KEYS) need(typeof c.card[k] === 'string', `card.${k} は文字列にしてください`);
-  for (const k of ['sender', 'title', 'message']) need(String(c.card[k] ?? '').trim() !== '', `card.${k} は必須です`);
+  for (const k of ['sender', 'title', 'message', 'newsTitle']) need(String(c.card[k] ?? '').trim() !== '', `card.${k} は必須です`);
 
   const a = c.audio;
   need(typeof a.enabled === 'boolean', 'audio.enabled は true / false です');
@@ -136,7 +136,7 @@ export async function loadConfig(url = './newyear.config.json') {
 
 /** テンプレートに一度だけ値を差し込む。入力値の中の {…} は再解釈しない。 */
 export function fill(template, values) {
-  return String(template).replace(/\{(recipient|sender|field|max|year|rank|count|headline|date|comment)\}/g, (m, k) => (k in values ? String(values[k]) : m));
+  return String(template).replace(/\{(recipient|sender|field|max|rank|count|headline|date|comment)\}/g, (m, k) => (k in values ? String(values[k]) : m));
 }
 
 const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ja', { granularity: 'grapheme' }) : null;

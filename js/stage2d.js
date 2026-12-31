@@ -1,10 +1,10 @@
 // 3D描画を使えない環境向けの簡易描画。操作と演出の順序は本編と同じ。
-import { BOARD, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
+import { BOARD, CHORUS, guitarBody, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 
 /** 簡易表示の羊。q は腰の位置と、1単位あたりの px。hands は腰からの位置（単位）で、手前に描く */
-function sheep(g, q, { beat, bow, hands, side = 0, shades = false, feet, prop }) {
+function sheep(g, q, { beat, bow, hands, side = 0, shades = false, feet, prop, sing = 0 }) {
   const s = q.s * 1.35, hop = 0.03 * Math.abs(Math.sin(Math.PI * beat)), w = 0.05 * Math.sin((Math.PI * beat) / 2), at = (x, y) => [q.x + x * s, q.y - (y + hop) * s];
   const dot = (x, y, a, c, b = a) => { g.fillStyle = c; g.beginPath(); g.ellipse(...at(x, y), a * s, b * s, 0, 0, 7); g.fill(); }, limb = (x0, y0, x1, y1) => { g.strokeStyle = '#e3bd98'; g.lineWidth = 0.14 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(...at(x0, y0)); g.lineTo(...at(x1, y1)); g.stroke(); dot(x1, y1, 0.09, '#3b2a22'); };
   for (const [x, y] of feet) limb(x * 0.6, 0.1, x, y - hop);
@@ -12,7 +12,7 @@ function sheep(g, q, { beat, bow, hands, side = 0, shades = false, feet, prop })
   cloud(w, 0.42, 0.33, 0.38, 11, 0.15); const hx = w * 2 + side * 0.14, hy = 1.06;
   for (const d of [-1, 1]) dot(hx + d * 0.32, hy, 0.15, '#e3bd98', 0.07); cloud(hx, hy + 0.12, 0.2, 0.17, 8, 0.1); dot(hx + side * 0.05, hy - 0.02, 0.2, '#efc9a4', 0.23); dot(hx + side * 0.09, hy - 0.11, 0.13, '#f6d7b8', 0.1);
   if (shades) { for (const d of [-1, 1]) dot(hx + d * 0.09, hy + 0.05, 0.085, '#15110f', 0.06); } else for (const d of [-1, 1]) dot(hx + side * 0.08 + d * 0.085, hy + 0.05, 0.032, '#15110f', 0.045);
-  for (const d of [-1, 1]) { dot(hx + side * 0.1 + d * 0.035, hy - 0.09, 0.014, '#15110f'); dot(w + d * 0.09, 0.77, 0.09, bow, 0.06); }
+  for (const d of [-1, 1]) { dot(hx + side * 0.1 + d * 0.035, hy - 0.09, 0.014, '#15110f'); dot(w + d * 0.09, 0.77, 0.09, bow, 0.06); } if (sing) dot(hx, hy - 0.16, 0.055, '#7a1f24', 0.055 * sing);
   prop?.(at, s); hands.forEach(([x, y], i) => limb((i ? 1 : -1) * 0.3 + w, 0.68, x, y));
 }
 
@@ -42,8 +42,14 @@ export class Stage2D {
     // 羊の楽団
     const bt = calm ? 0.5 : v.beat, hop = (b) => Math.abs(Math.sin(Math.PI * b));
     sheep(g, P(-0.98, 1.0, RING.z), { beat: bt, bow: '#ffcf4a', side: 1, feet: [[0.32, -0.42], [0.42, -0.38]], hands: [[0.66, 0.26 + 0.12 * hop(bt)], [0.7, 0.26 + 0.12 * hop(bt + 0.5)]] });
-    sheep(g, P(-2.9, 0.92, RING.z), { beat: bt, bow: '#ff5a4a', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.1, 0.32 + 0.1 * Math.cos(6.283 * bt)], [0.52, 0.5]],
-      prop: (at, s) => { const [x, y] = at(-0.08, 0.3); g.save(); g.translate(x, y); g.rotate(-0.34); g.fillStyle = '#e8892a'; for (const [a, k] of [[-0.18, 0.28], [0.14, 0.21]]) { g.beginPath(); g.arc(a * s, 0, k * s, 0, 7); g.fill(); } g.fillStyle = '#4d2712'; g.fillRect(0.16 * s, -0.04 * s, 0.8 * s, 0.08 * s); g.beginPath(); g.arc(0.06 * s, 0, 0.08 * s, 0, 7); g.fill(); g.restore(); } });
+    sheep(g, P(-2.9, 0.92, RING.z), { beat: bt, bow: '#1fae4b', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.1, 0.32 + 0.1 * Math.cos(6.283 * bt)], [0.52, 0.5]],
+      prop: (at, s) => { const [x, y] = at(-0.08, 0.3); g.save(); g.translate(x, y); g.rotate(-0.34); g.scale(s, -s); g.fillStyle = '#12a844'; g.beginPath(); guitarBody(g); g.fill(); const bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(x - W / 2, y - H / 2, W, H); }; bar(0.55, 0, 0.95, 0.08, '#e3b878'); bar(1.11, 0.015, 0.2, 0.13, '#12a844'); for (const x of [0, -0.14]) bar(x, 0, 0.055, 0.17, '#15110f'); bar(-0.28, 0, 0.05, 0.17, '#e9efec'); g.restore(); } });
+    // コーラス。1匹ずつ、譜面台の後ろでマイクを持って歌う
+    for (const [i, bow] of ['#ff8fb8', '#ffa53a', '#b48cff'].entries()) {
+      const x = sets.chorus + (i - 1) * CHORUS.gap, w = 0.08 * Math.sin((Math.PI * bt) / 2), y = RISER.y, z = -6.6;
+      sheep(g, P(x, y + 0.62, -7.35), { beat: bt, bow, feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.17, 0.62], [0.56 - w, 0.86 + 0.12 * hop(bt / 2)]], sing: 0.3 + 0.8 * hop(bt / 2 + 0.5), prop: (at, s) => { g.lineCap = 'round'; g.strokeStyle = '#15110f'; g.lineWidth = 0.06 * s; g.beginPath(); g.moveTo(...at(-0.17, 0.62)); g.lineTo(...at(-0.11, 0.78)); g.stroke(); g.fillStyle = '#e9efec'; g.beginPath(); g.arc(...at(-0.1, 0.82), 0.06 * s, 0, 7); g.fill(); } });
+      const blk = '#0b120e'; poly([[x - 0.39, y + 0.77, z], [x + 0.39, y + 0.77, z], [x + 0.39, y + 1.18, z], [x - 0.39, y + 1.18, z]], blk); poly([[x - 0.025, y, z], [x + 0.025, y, z], [x + 0.025, y + 0.8, z], [x - 0.025, y + 0.8, z]], blk); poly([[x - 0.2, y, z], [x + 0.2, y, z], [x, y + 0.2, z]], blk);
+    }
     const dq = P(sets.kit, RISER.y + 0.8, -7.4); sheep(g, dq, { beat: bt, bow: '#5ab8ff', shades: true, feet: [[-0.24, -0.5], [0.24, -0.5]], hands: [[-0.5, 0.62 + 0.18 * hop(bt)], [0.35, 0.5 + 0.3 * hop((bt + 1) / 2)]] });
     { const u = dq.s, disc = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(dq.x + x * u, dq.y - y * u, a * u, b * u, 0, 0, 7); g.fill(); }, bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(dq.x + x * u, dq.y - y * u, W * u, H * u); };
       bar(-1.03, 0.9, 0.04, 1.65, '#9fb8a8'); bar(0.99, 0.95, 0.04, 1.7, '#9fb8a8'); disc(-1.01, 0.9, 0.36, 0.06, '#d9b44a'); disc(1.01, 0.96, 0.38, 0.06, '#d9b44a'); for (const [x, y, W, H] of [[-0.5, 0.54, 0.4, 0.24], [0.08, 0.54, 0.44, 0.26], [-1.1, 0.02, 0.5, 0.44], [0.64, 0.02, 0.44, 0.3]]) { bar(x, y, W, H, '#a9cbb8'); disc(x + W / 2, y, W / 2, 0.05, '#f2f0ea'); } disc(0, -0.25, 0.53, 0.53, '#7fa893'); disc(0, -0.25, 0.47, 0.47, '#f2f0ea'); }

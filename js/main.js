@@ -143,7 +143,7 @@ const toName = (key) => { const c = copy(); return card.recipient ? fill(c[key],
 function applyText() {
   const c = copy(), v = names(), set = (el, t) => { el.textContent = t; };
   document.documentElement.lang = locale; document.title = fill(c.pageTitle, v);
-  set(ui.introLine, fill(c.introLine, { ...v, year: config.year })); set(ui.startBtn, c.startButton); set(ui.skipBtn, c.skipButton); ui.tapNext.setAttribute('aria-label', c.nextAction);
+  set(ui.introLine, card.newsTitle); set(ui.startBtn, c.startButton); set(ui.skipBtn, c.skipButton); ui.tapNext.setAttribute('aria-label', c.nextAction);
   set(ui.message, card.message); set(ui.title, card.title); set(ui.signatureText, fill(c.signature, v));
   set(ui.createPrompt, c.createPrompt); set(ui.createBtn, c.createButton); set(ui.previewBack, c.back);
   ui.newSender.placeholder = c.senderPlaceholder; ui.newSender.setAttribute('aria-label', c.senderLabel);
@@ -153,7 +153,7 @@ function applyText() {
     const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = d.localeName; b.lang = id; b.setAttribute('aria-current', String(id === locale));
     b.addEventListener('click', () => { locale = id; closeLang(); applyText(); layout(); ui.langBtn.focus(); }); li.append(b); return li;
   }));
-  stage.setSign(fill(c.boardSign, { year: config.year })); paintAudio();
+  stage.setSign(card.newsTitle); paintAudio();
 }
 function closeLang() { ui.langMenu.hidden = true; ui.langBtn.setAttribute('aria-expanded', 'false'); }
 ui.langBtn.addEventListener('click', () => { const o = ui.langMenu.hidden; ui.langMenu.hidden = !o; ui.langBtn.setAttribute('aria-expanded', String(o)); });
@@ -260,7 +260,7 @@ function editorBack() { audio.stop(); previewed = true; editor.load(draft); ui.a
 const editor = new Editor(config, {
   copy, locale: () => locale,
   onPreview: (d) => { draft = d; previewed = true; ui.newSender.value = d.sender; editor.hide(); ui.app.inert = false; open(draft, { asPreview: true }); ui.previewBack.focus({ preventScroll: true }); usedKeyboard = false; },
-  onCheck: (it, d) => { draft = d; previewed = true; editor.hide(); ui.app.inert = false; audio.open(d.musicId); audio.unlock(); open({ ...received, musicId: d.musicId }, { asPreview: true, only: it }); usedKeyboard = false; },
+  onCheck: (it, d) => { draft = d; previewed = true; editor.hide(); ui.app.inert = false; audio.open(d.musicId); audio.unlock(); open({ ...received, newsTitle: d.newsTitle.trim() || received.newsTitle, musicId: d.musicId }, { asPreview: true, only: it }); usedKeyboard = false; },
   onClose: () => { editor.hide(); ui.app.inert = false; if (previewed) { previewed = false; open(received, { final: true }); } ui.newSender.focus({ preventScroll: true }); },
 });
 guardIme(ui.newSender);

@@ -12,7 +12,8 @@ export class NewsForm {
     $('pasteApply').addEventListener('click', () => this.paste());
   }
   get c() { return this.copy(); }
-  empty() { return emptyNews(); }
+  /** 何も入力していない状態。第1位だけは標準の見出しを入れておく */
+  empty() { return emptyNews().map((n) => (n.rank === 1 ? { ...n, headline: this.c.newsFirst } : n)); }
 
   row(rank, i) {
     const r = { rank, fields: {} }, name = el('b'), sum = el('span'), head = el('button', { type: 'button', className: 'head' }, name, sum), body = el('div', { className: 'body', id: `news${rank}`, hidden: true });

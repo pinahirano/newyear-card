@@ -4,7 +4,7 @@ import { saveCard } from './share.js';
 import { NewsForm } from './news-form.js';
 
 const $ = (id) => document.getElementById(id), DRAFT = 'newyear-card-draft-1';      // 途中保存は、この端末のブラウザの中だけに置く
-const IDS = { recipient: 'edRecipient', sender: 'edSender', title: 'edTitle', message: 'edMessage' };
+const IDS = { recipient: 'edRecipient', sender: 'edSender', title: 'edTitle', message: 'edMessage', newsTitle: 'edNewsTitle' };
 
 /** 日本語入力の変換確定の Enter では送信しない */
 export function guardIme(input) {
@@ -35,7 +35,7 @@ export class Editor {
     this.news = new NewsForm(config, { copy, onChange: () => this.touched(), onCheck: (item) => onCheck(item, this.snapshot()) });
     $('edResume').addEventListener('click', () => { const d = this.draft(); if (d) this.fillIn(d); $('edDraft').hidden = true; $('edHeading').focus(); });
     $('edFresh').addEventListener('click', () => { this.dropDraft(); $('edHeading').focus(); });
-    $('edClear').addEventListener('click', () => { if (!confirm(this.c.draftClearAsk)) return; this.dropDraft(); this.fillIn({ ...this.base, recipient: '', sender: '', title: this.config.card.title, message: this.config.card.message, news: this.news.empty() }); this.clearStatus(); });
+    $('edClear').addEventListener('click', () => { if (!confirm(this.c.draftClearAsk)) return; this.dropDraft(); this.fillIn({ ...this.base, recipient: '', sender: '', title: this.config.card.title, message: this.config.card.message, newsTitle: this.config.card.newsTitle, news: this.news.empty() }); this.clearStatus(); });
     $('edExport').addEventListener('click', () => this.export());
     $('edForm').addEventListener('submit', (e) => { e.preventDefault(); const c = this.collect(false); if (c) this.onPreview(c); });
     $('edBack').addEventListener('click', () => this.onClose());
@@ -70,7 +70,8 @@ export class Editor {
   touched() { this.clearStatus(); $('edDraft').hidden = true; try { localStorage.setItem(DRAFT, JSON.stringify(this.snapshot())); } catch { /* 途中保存を使えない環境 */ } }
   draft() {
     try {
-      const d = JSON.parse(localStorage.getItem(DRAFT)); if (!d || !Array.isArray(d.news) || d.news.length !== 10 || ![...TEXT_KEYS, 'musicId'].every((k) => typeof d[k] === 'string')) return null;
+      const d = JSON.parse(localStorage.getItem(DRAFT)); if (d) d.newsTitle ??= this.config.card.newsTitle;      // タイトル欄ができる前の途中保存
+      if (!d || !Array.isArray(d.news) || d.news.length !== 10 || ![...TEXT_KEYS, 'musicId'].every((k) => typeof d[k] === 'string')) return null;
       return d.news.every((n, i) => n?.rank === 10 - i && ['headline', 'date', 'comment'].every((k) => typeof n[k] === 'string')) ? d : null;
     } catch { return null; }
   }

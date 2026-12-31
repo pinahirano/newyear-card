@@ -18,6 +18,8 @@ export const RISER = { y: 3, z: -5 };
 export const RING = { y: 1.5, z: -2.2, rx: 4.75, rz: 2.65, rise: 1.15, inner: 0.85 };
 /** ドラムの横の位置。縦画面では画面に入るように内側へ寄せる */
 export const KIT = 8.6;
+/** コーラスの3匹の中央の、横の位置と間隔。縦画面では内側へ寄せる */
+export const CHORUS = { x: -7.5, gap: 1.5 };
 export const STAIRS = { x: 5.45, w: 11, n: 10, front: 0.9 };
 
 /** 画面の縦横比に合わせた、パネルの置き場所と3つの構図。h はパネルの面で画面に入る高さ。 */
@@ -29,11 +31,16 @@ export function solveSet(asp) {
   const finalH = wideH * (narrow ? 0.92 : 1.08);
   const wideY = narrow ? 5.6 : top + 0.75 - wideH / 2, bottom = board.y - BOARD.h / 2;
   return {
-    narrow, board, kit: narrow ? 4.9 : KIT, lift: Math.max(wideY + wideH * 0.56, wideY + 1 + finalH / 2) - bottom + 0.5,      // これだけ上げると画面の外に隠れる
+    narrow, board, kit: narrow ? 4.9 : KIT, chorus: narrow ? -3.6 : CHORUS.x, lift: Math.max(wideY + wideH * 0.56, wideY + 1 + finalH / 2) - bottom + 0.5,      // これだけ上げると画面の外に隠れる
     wide: { x: 0, y: wideY, h: wideH },
     zoom: { x: board.x, y: mid - zoomH * (narrow ? 0.03 : 0.06), h: zoomH },
     final: { x: 0, y: wideY + (narrow ? 1 : 0.6), h: finalH },
   };
+}
+/** エレキギターの胴の輪郭。棹のほうが +x。3D と簡易表示の両方で使う */
+export function guitarBody(c) {
+  c.moveTo(0.17, 0.05); c.bezierCurveTo(0.17, 0.12, 0.27, 0.1, 0.36, 0.19); c.bezierCurveTo(0.35, 0.29, 0.1, 0.22, -0.06, 0.2); c.bezierCurveTo(-0.2, 0.2, -0.2, 0.31, -0.33, 0.31); c.bezierCurveTo(-0.47, 0.3, -0.52, 0.14, -0.5, 0);
+  c.bezierCurveTo(-0.5, -0.16, -0.46, -0.3, -0.3, -0.31); c.bezierCurveTo(-0.18, -0.31, -0.16, -0.2, -0.05, -0.19); c.bezierCurveTo(0.08, -0.2, 0.2, -0.29, 0.28, -0.2); c.bezierCurveTo(0.27, -0.11, 0.17, -0.12, 0.17, -0.05); c.closePath();
 }
 const mix = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), h: a.h * Math.pow(b.h / a.h, k) });
 

@@ -8,6 +8,7 @@ export default {
     "title": "Happy New Year",
     "message": "今年もよろしくお願いします",
     "musicId": "hata",
+    "newsTitle": "2026年 十大ニュース",
     "news": [
       {
         "rank": 10,
@@ -65,7 +66,7 @@ export default {
       },
       {
         "rank": 1,
-        "headline": "",
+        "headline": "2027年もよろしくお願いします！",
         "date": "",
         "comment": ""
       }
@@ -78,7 +79,6 @@ export default {
       "loadingLabel": "カードを準備しています",
       "introName": "{recipient}",
       "introNameEmpty": "For You",
-      "introLine": "{year}年 十大ニュース",
       "signature": "{sender}",
       "language": "言語を選ぶ",
       "audioOn": "音楽を再生する",
@@ -108,7 +108,6 @@ export default {
       "lineLimit": "{field}は{max}行以内にしてください。",
       "loadFailed": "通信できず、カードを読み込めませんでした。少し待ってから、再読み込みしてください。",
       "invalidLink": "カードの情報を読み取れないため、標準のカードを表示します。",
-      "boardSign": "{year}年 十大ニュース",
       "startButton": "発表スタート ▶",
       "nextAction": "次へ進む",
       "skipButton": "最後へ ▶▶",
@@ -140,7 +139,9 @@ export default {
       "draftClear": "入力を消す",
       "draftClearAsk": "入力した内容をすべて消しますか？",
       "exportButton": "内容をファイルに書き出す",
-      "logOff": "保存先が未設定のため、まだ共有できません。"
+      "logOff": "保存先が未設定のため、まだ共有できません。",
+      "newsTitleLabel": "十大ニュースのタイトル",
+      "newsFirst": "2027年もよろしくお願いします！"
     }
   },
   "audio": {
@@ -302,6 +303,10 @@ export default {
     "newsComment": {
       "maxChars": 40,
       "maxLines": 1
+    },
+    "newsTitle": {
+      "maxChars": 20,
+      "maxLines": 1
     }
   },
   "log": {
@@ -311,6 +316,5 @@ export default {
     "enabled": true,
     "allowTextEdit": true,
     "allowMusicChoice": true
-  },
-  "year": 2026
+  }
 };
