@@ -1,5 +1,5 @@
 // 3D描画を使えない環境向けの簡易描画。操作と演出の順序は本編と同じ。
-import { BOARD, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, project } from './set.js';
+import { BOARD, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 
@@ -28,11 +28,15 @@ export class Stage2D {
     const pz = RING.z, pb = '#040806'; poly([[0.05, 1.05, pz], [2.6, 1.05, pz], [2.6, 1.4, pz], [0.05, 1.4, pz]], pb); poly([[0.05, 1.45, pz], [0.05, 2.35, pz], [1.0, 2.35, pz], [1.8, 2.0, pz], [2.6, 1.85, pz], [2.6, 1.45, pz]], pb); for (const x of [0.2, 2.3]) poly([[x, 0.3, pz], [x + 0.16, 0.3, pz], [x + 0.16, 1.1, pz], [x, 1.1, pz]], pb); poly([[-1.1, 0.8, pz], [-0.45, 0.8, pz], [-0.45, 0.95, pz], [-1.1, 0.95, pz]], pb); for (const x of [-1.05, -0.56]) poly([[x, 0.3, pz], [x + 0.06, 0.3, pz], [x + 0.06, 0.8, pz], [x, 0.8, pz]], pb);
     const dot = (q, r, i, n) => { const on = clamp(0.35 + 0.65 * lit * (0.5 + 0.5 * Math.sin(6.28 * (i / 6 - time * 0.75))) + flash * 0.5); g.globalAlpha = on; g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(q.x, q.y, Math.max(1.2, q.s * r), 0, 7); g.fill(); g.globalAlpha = 1; };
     // パネル
-    const o = P(sets.board.x, sets.board.y, BOARD.z), rect = (W, H, y, r, c) => { g.beginPath(); g.roundRect(o.x - (W * o.s) / 2, o.y - (y + H / 2) * o.s, W * o.s, H * o.s, r * o.s); g.fillStyle = c; g.fill(); };
-    rect(BOARD.w, BOARD.h, 0, 0.22, '#d29a35'); rect(BOARD.w - 0.16, BOARD.h - 0.16, 0, 0.18, '#12131d'); const sy = BOARD.h / 2 + BOARD.sign / 2; rect(5.6, BOARD.sign - 0.12, sy, 0.41, '#d29a35'); rect(5.48, BOARD.sign - 0.24, sy, 0.35, '#0a5a2c');
-    if (this.sign) g.drawImage(this.sign, o.x - 2.45 * o.s, o.y - (sy + 0.356) * o.s, 4.9 * o.s, 0.713 * o.s);
-    this.board.draw(v.B, v.done); const fw = BOARD.faceW * o.s, fh = (fw * BH) / BW; g.drawImage(this.board.canvas, o.x - fw / 2, o.y - fh / 2, fw, fh); const dim = lerp(0.5 * (1 - lit), 0.7, end); if (dim > 0) { g.fillStyle = `rgba(1,8,4,${dim})`; g.fillRect(o.x - fw / 2, o.y - fh / 2, fw, fh); }
-    const X = BOARD.w / 2 - 0.19, Y = BOARD.h / 2 - 0.19; for (let i = 0; i < 34; i++) { const x = lerp(-X, X, i / 33); dot(P(x + sets.board.x, sets.board.y + Y, BOARD.z), 0.055, i); dot(P(x + sets.board.x, sets.board.y - Y, BOARD.z), 0.055, -i); } for (let i = 1; i < 17; i++) { const y = lerp(-Y, Y, i / 17); dot(P(sets.board.x - X, sets.board.y + y, BOARD.z), 0.055, i); dot(P(sets.board.x + X, sets.board.y + y, BOARD.z), 0.055, -i); }
+    const lift = boardLift(sets, v, tm), by = sets.board.y + lift;
+    if (lift < sets.lift - 0.01) {
+      for (const x of [-3.3, 3.3]) { const a = P(x, by + BOARD.h / 2, BOARD.z); g.fillStyle = '#b98a2e'; g.fillRect(a.x - a.s * 0.06, 0, a.s * 0.12, Math.max(0, a.y)); }
+      const o = P(sets.board.x, by, BOARD.z), rect = (W, H, y, r, c) => { g.beginPath(); g.roundRect(o.x - (W * o.s) / 2, o.y - (y + H / 2) * o.s, W * o.s, H * o.s, r * o.s); g.fillStyle = c; g.fill(); };
+      rect(BOARD.w, BOARD.h, 0, 0.22, '#d29a35'); rect(BOARD.w - 0.16, BOARD.h - 0.16, 0, 0.18, '#12131d'); const sy = BOARD.h / 2 + BOARD.sign / 2; rect(5.6, BOARD.sign - 0.12, sy, 0.41, '#d29a35'); rect(5.48, BOARD.sign - 0.24, sy, 0.35, '#0a5a2c');
+      if (this.sign) g.drawImage(this.sign, o.x - 2.45 * o.s, o.y - (sy + 0.356) * o.s, 4.9 * o.s, 0.713 * o.s);
+      this.board.draw(v.B, v.done); const fw = BOARD.faceW * o.s, fh = (fw * BH) / BW; g.drawImage(this.board.canvas, o.x - fw / 2, o.y - fh / 2, fw, fh); const dim = 0.5 * (1 - lit); if (dim > 0) { g.fillStyle = `rgba(1,8,4,${dim})`; g.fillRect(o.x - fw / 2, o.y - fh / 2, fw, fh); }
+      const X = BOARD.w / 2 - 0.19, Y = BOARD.h / 2 - 0.19; for (let i = 0; i < 34; i++) { const x = lerp(-X, X, i / 33); dot(P(x + sets.board.x, by + Y, BOARD.z), 0.055, i); dot(P(x + sets.board.x, by - Y, BOARD.z), 0.055, -i); } for (let i = 1; i < 17; i++) { const y = lerp(-Y, Y, i / 17); dot(P(sets.board.x - X, by + y, BOARD.z), 0.055, i); dot(P(sets.board.x + X, by + y, BOARD.z), 0.055, -i); }
+    }
     this.mouth = P(0, 1.6, RING.z); if (open) { const m = this.mouth, R = 6 * m.s, q = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, R); q.addColorStop(0, `rgba(200,255,170,${0.55 * open})`); q.addColorStop(1, 'rgba(120,255,120,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = q; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
   }
 }

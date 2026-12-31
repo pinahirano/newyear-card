@@ -96,6 +96,7 @@ export function validateConfig(c) {
   const rk = c.timingMs.rank;
   for (const g of ['normal', 'high', 'top']) for (const k of ['fix', 'hold']) need(isNum(rk?.[g]?.[k]) && rk[g][k] >= 500, `timingMs.rank.${g}.${k} は 500 以上の数値です`);
   for (const k of ['commentDelay', 'readBase', 'readPerChar']) need(isNum(rk?.[k]) && rk[k] >= 0, `timingMs.rank.${k} は 0 以上の数値です`);
+  for (const [g, k] of [['start', 'drop'], ['finale', 'lift']]) { const t = c.timingMs[g]?.[k]; need(Array.isArray(t) && t.length === 2 && t.every(isNum) && t[0] >= 0 && t[1] > t[0], `timingMs.${g}.${k} は [始まり, 終わり] です`); }
   need(isNum(c.timingMs.finale?.panelIn), 'timingMs.finale.panelIn は数値です');
   for (const k of ['ledTitle', 'ledMessage', 'ledName']) need(/^#[0-9a-f]{6}$/i.test(c.style[k]), `style.${k} は #RRGGBB の形で指定してください`);
   for (const k of [...TEXT_KEYS, ...Object.values(NEWS_KEYS)]) {

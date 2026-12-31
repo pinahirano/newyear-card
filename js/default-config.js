@@ -215,7 +215,11 @@ export default {
       "lights": 3000,
       "zoom": 5400,
       "zoomEnd": 7900,
-      "first": 8400
+      "first": 8400,
+      "drop": [
+        3300,
+        5600
+      ]
     },
     "rank": {
       "normal": {
@@ -239,7 +243,11 @@ export default {
       "pullBack": 2200,
       "signature": 4000,
       "greeting": 4200,
-      "panelIn": 600
+      "panelIn": 600,
+      "lift": [
+        200,
+        2400
+      ]
     },
     "droneShow": {
       "hold": 3400,

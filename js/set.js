@@ -24,12 +24,13 @@ export function solveSet(asp) {
   const full = BOARD.h + BOARD.sign, mid = board.y + BOARD.sign / 2, top = mid + full / 2;      // 看板を含めたパネルの高さと中心
   const wideH = Math.max(narrow ? 17 : 13.2, (narrow ? 13.4 : 19) / asp);
   const zoomH = Math.max(full / 0.72, BOARD.w / 0.965 / asp);
-  const finalH = narrow ? wideH : Math.max(16.8, wideH * 1.2);
+  const finalH = wideH * (narrow ? 0.92 : 1.08);
+  const wideY = narrow ? 5.6 : top + 0.75 - wideH / 2, bottom = board.y - BOARD.h / 2;
   return {
-    narrow, board,
-    wide: { x: 0, y: narrow ? 5.6 : top + 0.75 - wideH / 2, h: wideH },
+    narrow, board, lift: Math.max(wideY + wideH * 0.56, wideY + 1 + finalH / 2) - bottom + 0.5,      // これだけ上げると画面の外に隠れる
+    wide: { x: 0, y: wideY, h: wideH },
     zoom: { x: board.x, y: mid - zoomH * (narrow ? 0.03 : 0.06), h: zoomH },
-    final: { x: 0, y: narrow ? top - finalH * 0.13 : top - finalH * 0.13, h: finalH },
+    final: { x: 0, y: wideY + (narrow ? 1 : 0.6), h: finalH },
   };
 }
 const mix = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), h: a.h * Math.pow(b.h / a.h, k) });
@@ -45,6 +46,15 @@ export function cameraPose(set, v, tm) {
   const live = v.skipZoom ? 0 : smooth(S, st.zoomEnd, st.first + 800);
   p = { ...p, h: p.h * (1 + live * (0.008 * Math.sin(now * 0.0006) - (F >= 0 ? 0.022 * smooth(F, 0, 90) * (1 - smooth(F, 90, 900)) : 0))) };
   return G < 0 ? p : mix(p, set.final, smoother(G, 0, fi.pullBack));
+}
+/** パネルを定位置からどれだけ上げておくか。天井から下りてきて、発表が終わると上がって消える。発表がないときは出さない。 */
+export function boardLift(set, v, tm) {
+  const { S, G, reduced } = v, st = tm.start, fi = tm.finale;
+  if (v.skipZoom || S < 0) return set.lift;
+  if (reduced) return G >= fi.pullBack / 2 || S < (st.zoom + st.zoomEnd) / 2 ? set.lift : 0;
+  if (G >= 0) return set.lift * smoother(G, fi.lift[0], fi.lift[1]);
+  const t = S - st.drop[1];      // 着いた後、吊り具が少しだけ揺れて止まる
+  return set.lift * (1 - smoother(S, st.drop[0], st.drop[1])) + (t > 0 && t < 1500 ? 0.07 * Math.exp(-t / 260) * Math.sin(t / 85) : 0);
 }
 /** 空間の点 → 画面の位置（px）と、1単位あたりの px */
 export function project(p, W, H, x, y, z) {

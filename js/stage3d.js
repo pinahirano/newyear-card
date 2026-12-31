@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { FOV, TAN2, BOARD, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, rng, solveSet, cameraPose, project } from './set.js';
+import { FOV, TAN2, BOARD, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, rng, solveSet, cameraPose, boardLift, project } from './set.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 
@@ -214,10 +214,11 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
   render(v) {
     const { S, G, F, now } = v, tm = this.tm, st = tm.start, fi = tm.finale, u = this.u, calm = this.reduced;
     const p = this.pose = cameraPose(this.sets, v, tm); this.camera.position.set(p.x, p.y, BOARD.z + p.h / TAN2);
+    const lift = boardLift(this.sets, v, tm); this.boardG.position.y = this.sets.board.y + lift; this.boardG.visible = lift < this.sets.lift - 0.01;
     u.time.value = calm ? 0 : now / 1000; u.power.value = S < 0 ? 0 : smooth(S, st.lights, st.lights + 1300); u.flash.value = F < 0 ? 0 : smooth(F, 0, 70) * (1 - smooth(F, 160, 1100)) * (calm ? 0.4 : 1);
     const lit = u.power.value, end = G < 0 ? 0 : smoother(G, 0, fi.signature); this.wall.uniforms.dim.value = lerp(1, 0.62, end);
     this.amb.intensity = lerp(0.35, 0.9, lit); this.key.intensity = lerp(0.12, 1.5, lit); this.rim.intensity = lerp(0.2, 1.1, lit); this.scene.environmentIntensity = lerp(0.35, 0.8, lit);
-    this.faceMat.color.setScalar(lerp(lerp(0.4, 0.88, lit), 0.3, end)); this.signMat.color?.setScalar(lerp(lerp(0.55, 1, lit), 0.5, end));
+    this.faceMat.color.setScalar(lerp(0.4, 0.88, lit)); this.signMat.color?.setScalar(lerp(0.55, 1, lit));
     // 中央の輪が光り、ドローンが飛び立つ
     const open = G < 0 ? 0 : smooth(G, fi.gate - 250, fi.gate + 500) * lerp(1, 0.35, smooth(G, fi.signature, fi.signature + 2500));
     this.ringMat.uniforms.open.value = open; this.halo.material.opacity = open * 0.6;
@@ -226,7 +227,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     this.beams.forEach((b, i) => { const on = S < 0 ? 0 : smooth(S - st.lights - Math.abs(i - 3.5) * 170, 0, 260); b.u.on.value = on * lerp(1, 0.6, end) * (1 + u.flash.value * 0.8); b.eye.material.opacity = on * 0.8; b.pivot.rotation.z = (i - 3.5) * -0.05 + (calm ? 0 : 0.2 * Math.sin(now * 0.00042 + i * 1.7)); b.pivot.rotation.x = 0.08 + (calm ? 0 : 0.06 * Math.sin(now * 0.0003 + i)); });
     if (this.smoke.visible) for (const s of this.smoke.children) { const d = s.userData; s.position.set(((d.x + now * 0.0003 * (0.5 + d.s) + 60) % 24) - 12, 0.7 + 0.2 * Math.sin(now * 0.0004 + d.s * 9), d.z); s.material.opacity = (0.05 + 0.1 * lit) * (1 - Math.pow(Math.abs(s.position.x) / 12, 3)); }
     if (this.board.draw(v.B, v.done)) this.boardTex.needsUpdate = true;
-    if (this.mirrorSet.visible) for (const [a, b] of this.pairs) { b.position.copy(a.position); b.rotation.copy(a.rotation); b.scale.copy(a.scale); }
+    if (this.mirrorSet.visible) for (const [a, b] of this.pairs) { b.position.copy(a.position); b.rotation.copy(a.rotation); b.scale.copy(a.scale); b.visible = a.visible; }
     this.mouth = project(p, this.w, this.h, 0, 1.6, RING.z);
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
   }
