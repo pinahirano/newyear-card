@@ -67,6 +67,7 @@ export function validateConfig(c) {
     const ids = new Set();
     a.tracks.forEach((t, i) => {
       if (!need(isObj(t) && typeof t.id === 'string' && t.id, `audio.tracks[${i}].id がありません`)) return;
+      need(t.volume === undefined || (typeof t.volume === 'number' && t.volume >= 0 && t.volume <= 1), `audio.tracks[${i}].volume は0〜1です`);
       need(!ids.has(t.id), `曲ID "${t.id}" が重複しています`); ids.add(t.id);
       need(isObj(t.label), `曲 "${t.id}" の label がありません`);
       need(t.src === null || isLocalPath(t.src), `曲 "${t.id}" の src は同じサイト内の相対パスです`);

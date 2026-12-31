@@ -109,10 +109,13 @@ export class CardAudio {
   /** BGM の開始の合図（start / board / finale）。 */
   cue(name) { if (name === this.s.startOn) this.startMusic(); }
 
+  /** BGM の音量。曲に volume があればそれを使う */
+  get level() { return (this.track?.volume ?? this.s.volume) * (this.ducked ? this.s.duck : 1); }
+
   /** めくれている間は BGM を下げる */
   duck(on) {
     this.ducked = on; if (!this.bgm) return;
-    const t = this.ctx.currentTime, p = this.bgm.gain; p.cancelScheduledValues(t); p.setTargetAtTime(this.s.volume * (on ? this.s.duck : 1), t, on ? 0.08 : 0.35);
+    const t = this.ctx.currentTime, p = this.bgm.gain; p.cancelScheduledValues(t); p.setTargetAtTime(this.level, t, on ? 0.08 : 0.35);
   }
 
   /** 板が1枚倒れるときの短い音。3種類を作って使い回す。 */
@@ -153,7 +156,7 @@ export class CardAudio {
       if (s.loop) { src.loop = true; src.loopStart = from; src.loopEnd = track.loopSec > 0 ? Math.min(from + track.loopSec, buf.duration) : buf.duration; }
       const t = this.ctx.currentTime;
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(s.volume * (this.ducked ? s.duck : 1), t + s.fadeInMs / 1000);
+      g.gain.linearRampToValueAtTime(this.level, t + s.fadeInMs / 1000);
       this.bgm = g;
       src.connect(g).connect(this.master);
       src.start(0, from);

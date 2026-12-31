@@ -104,11 +104,10 @@ button{cursor:pointer;background:none;border:0;touch-action:manipulation}
 #veil{position:fixed;inset:0;background:#000000;opacity:1;pointer-events:none;z-index:4}
 #loading{position:fixed;inset:0;display:grid;place-items:center;z-index:9;pointer-events:none;transition:opacity .12s;opacity:0}
 [data-state=LOAD] #loading{opacity:1}
-.flap{display:flex;gap:6px}
-.flap i{font:800 44px/72px var(--body);width:52px;text-align:center;border-radius:7px;color:#ffd94a;background:linear-gradient(#2b2e3b 49%,#05060b 49% 51%,#1b1d28 51%);animation:flap 1.2s infinite}
-.flap i:nth-child(2){animation-delay:.12s}.flap i:nth-child(3){animation-delay:.24s}.flap i:nth-child(4){animation-delay:.36s}
-@keyframes flap{0%,30%,100%{transform:none}12%{transform:scaleY(.72)}}
-@media(prefers-reduced-motion:reduce){.flap i,#startBtn{animation:none}}
+/* ふだんは黒いまま題字へ進む。読み込みが2秒を超えたときだけ文字を出す */
+#loading b{font-size:15px;font-weight:600;color:#a8ffb8;opacity:0;animation:late .4s 2s both}
+@keyframes late{to{opacity:.8}}
+@media(prefers-reduced-motion:reduce){#startBtn{animation:none}}
 #toast{position:fixed;z-index:30;left:50%;bottom:calc(20% + 16px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:#081429f5;border:1px solid #ffffff40;border-radius:12px;padding:12px 18px;opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s;text-align:center}
 #toast.show{opacity:1;visibility:visible;transition:opacity .3s}
 

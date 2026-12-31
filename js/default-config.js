@@ -7,7 +7,7 @@ export default {
     "sender": "Pina",
     "title": "Happy New Year",
     "message": "今年もよろしくお願いします",
-    "musicId": "studio",
+    "musicId": "hata",
     "news": [
       {
         "rank": 10,
@@ -152,6 +152,16 @@ export default {
     "fadeInMs": 150,
     "fadeOutMs": 450,
     "tracks": [
+      {
+        "id": "hata",
+        "label": {
+          "ja": "「旗」を立てろ"
+        },
+        "src": "./audio/hata.m4a",
+        "startSec": 0,
+        "loopSec": 216.3,
+        "volume": 0.78
+      },
       {
         "id": "studio",
         "label": {
