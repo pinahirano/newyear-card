@@ -30,15 +30,15 @@ export function dogPlan(set, start, meet) {
 export function dogAt(run, set) {
   const { tr, steps, ms, start, wave: mid } = set.dog, t = run - start; if (!(t >= -RISE) || run > ms) return null;
   const sunk = t < 0 ? SUNK * (1 - smoother(1 + t / RISE)) : 0, d = t > 0 ? tr.dist(t) : 0, b = tr.at(d, 0.4), p = steps.phase(d), fast = dash(b.z) * smooth(d, 1, 2), turn = p * TAU;
-  // 左へ歩く間に1回、歩き続けながら客席側の前足を上げて振る
+  // 左へ歩く間に1回、歩き続けながら客席側の前足を上げて振る。肘は、腕を伸ばし切ったところで歩くときと逆へ曲げる
   const u0 = run - mid + WAVE / 2, wave = smoother(u0, 0, 480) * (1 - smoother(u0, WAVE - 480, WAVE));
   const [, zf] = out(b, DOG.half, 0), [, zb] = out(b, -DOG.half, 0), hf = slope(zf), hb = slope(zb), climb = smooth(Math.abs(hf - hb), 0.05, 0.4), hip = DOG.hip - 0.07 * climb - 0.05 * fast + lerp(0.015 * Math.sin(turn * 2), 0.05 * Math.cos(turn * 2), fast) * smooth(d, 0, 0.5), pitch = Math.atan2(hf - hb, DOG.half * 2) + 0.07 * wave + 0.035 * fast * Math.sin(turn * 2), y = (hf + hb) / 2 + hip, c = Math.cos(pitch), s = Math.sin(pitch);
   const legs = LEGS.map(({ front, side: sd }, n) => {
     const base = front ? DOG.half : -DOG.half, side = sd * DOG.side, foot = steps.foot(n, p, (q) => place(...out(tr.at(q, 0.4), base, side)), 0.17 - 0.06 * climb + 0.06 * fast), [hx, hz] = out(b, base * c, side), hy = y + base * s;
     // 体の向きの面で曲げ、左右のずれは足先へ向けて少しずつ足す
     let u = (foot[0] - hx) * b.fx + (foot[2] - hz) * b.fz, w = -(foot[0] - hx) * b.fz + (foot[2] - hz) * b.fx, v = foot[1] - hy; v = -(FOLD + 0.05 * Math.log1p(Math.exp((-v - FOLD) / 0.05)));      // 足を畳みすぎると膝が跳ね上がるので、付け根から一定より近づけない
-    const up = front && sd < 0 ? wave : 0; if (up > 0) { const a = lerp(Math.atan2(v, u), 1.85 + 0.36 * Math.sin((u0 / 1000) * Math.PI * 4.4), up), l = lerp(Math.hypot(u, v), 0.8 * K, up); u = Math.cos(a) * l; v = Math.sin(a) * l; w *= 1 - up; }
-    const [knee, end] = joint([0, 0], [u, v], DOG.bone, 1), to = ([a, h], g) => [hx + b.fx * a - b.fz * w * g, hy + h - sunk, hz + b.fz * a + b.fx * w * g];
+    const up = front && sd < 0 ? wave : 0; if (up > 0) { const a = lerp(Math.atan2(v, u), 1.85 + 0.36 * Math.sin((u0 / 1000) * Math.PI * 4.4), up), r = Math.hypot(u, v), l = up < 0.5 ? lerp(r, DOG.bone * 2, up * 2) : lerp(DOG.bone * 2, 0.72 * K, up * 2 - 1); u = Math.cos(a) * l; v = Math.sin(a) * l; w *= 1 - up; }
+    const [knee, end] = joint([0, 0], [u, v], DOG.bone, lerp(1, -1, smooth(up, 0.35, 0.65))), to = ([a, h], g) => [hx + b.fx * a - b.fz * w * g, hy + h - sunk, hz + b.fz * a + b.fx * w * g];
     return { front, hip: [hx, hy - sunk, hz], knee: to(knee, 0.5), foot: to(end, 1) };
   });
   return { x: b.x, y: y - sunk, z: b.z, yaw: Math.atan2(-b.fz, b.fx), pitch, wave, sunk, legs, /** 客席のほうへ顔を向ける度合い（左右） */ look: -b.fx * (0.2 + 0.7 * wave) * (1 - 0.6 * fast), nod: 0.05 * Math.sin(turn) * (1 - fast), fx: b.fx, fz: b.fz };

@@ -38,11 +38,14 @@ const readyAt = () => tm.finale.signature + lap;
 const demo = () => Math.max(stage.sets.run.out + 3400, stage.sets.run.end) + 100;
 const SHOWS = 2;      // ロボットが登場する回数
 /** 登場の間隔。1周が短いカードでは、全部が終わるまで次の登場を待つ */
-const interval = () => { const one = lap + tm.droneShow.morph; return one * Math.ceil(demo() / one); };
+const interval = () => {
+  const one = lap + tm.droneShow.morph, wide = one * Math.ceil(demo() / one);
+  return end?.room > demo() ? Math.min(wide, end.room) : wide;      // 曲の終わりまでに2回目が収まるように、間を詰める
+};
 const running = () => {
   const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); if (t < 0) return -1;
   const every = interval(), run = t % every; if (t >= every * SHOWS) return -1;
-  return end && t >= every && clock.now - run + demo() > end.at ? -1 : run;      // 音楽が終わるまでに演技が終わらないときは、もう登場しない
+  return end && t >= every && clock.now - run + demo() > end.at + 50 ? -1 : run;      // 音楽が終わるまでに演技が終わらないときは、もう登場しない
 };
 /* 締めくくり。ロボットの演技が終わったあと、曲の終わりで演奏を止め、羊が立ち上がって前へ並ぶ。その間にドローンは見出しまで進んで止まる。羊はあいさつして退場する */
 // end: 終わりの予定 { at: 音楽が終わる時刻, beat: 止まったときの拍, legs: ドローンが見出しへ進む予定, bow: 羊が立ち上がる時刻 }
@@ -54,10 +57,10 @@ function runEnd() {
     if (audio.pending) return; const left = audio.left();
     if (left === null) end = { at: Math.max(clock.now, all) + 500 };
     // 短い曲は2回目の演技が終わるまで待つ。長い曲は、次の終わりまでが長いので、1回目が終わっていれば止める
-    else if (left > 0.1 && clock.now + left * 1000 >= (audio.loopLen < 90 ? all : first)) { audio.last(); end = { at: clock.now + left * 1000 }; } else return;
+    else if (left > 0.1 && clock.now + left * 1000 >= (audio.loopLen < 90 ? all : first)) { audio.last(); end = { at: clock.now + left * 1000 }; end.room = end.at - first; } else return;
   }
   if (!(audio.over ?? clock.now >= end.at)) return;
-  clock.e0 = clock.now; const b = audio.beat(clock.now), run = running(), home = drones.homeward(clock.now - clock.g0, tm); Object.assign(end, { beat: b, legs: home.legs, bow: clock.now + (run >= 0 ? demo() - run : 0) + 500 });
+  clock.e0 = clock.now; const b = audio.beat(clock.now), run = running(), home = drones.homeward(clock.now - clock.g0, tm); Object.assign(end, { beat: b, legs: home.legs, bow: clock.now + (run >= 0 ? Math.max(0, demo() - run) : 0) + 500 });
   // 羊が並び終えるまでに見出しへ着く。場面が多いカードでは、その分だけ速く進める
   end.rate = Math.max(1, home.ms / (end.bow - clock.now + stage.sets.closing.lined)); end.home = home.ms / end.rate;
 }
@@ -313,7 +316,7 @@ function toast(text) { ui.toast.textContent = text; ui.toast.classList.add('show
 
 /* ---------- 作成と編集 ---------- */
 let previewed = false;
-function editorBack() { audio.stop(); previewed = true; editor.load(draft); ui.app.inert = true; editor.show(); }
+function editorBack() { audio.close(); previewed = true; editor.load(draft); ui.app.inert = true; editor.show(); }
 const editor = new Editor(config, {
   copy, locale: () => locale,
   onPreview: (d) => { draft = d; previewed = true; editor.hide(); ui.app.inert = false; open(draft, { asPreview: true }); ui.previewBack.focus({ preventScroll: true }); usedKeyboard = false; },
@@ -323,7 +326,7 @@ ui.drumBtn.addEventListener('click', () => {
   if (preview) { editorBack(); return; }
   // 表示中のカードをもとに、次の1枚を作る。受取人と贈り主は引き継がない
   // 音楽は止める。前の画面へ戻ると、完成画面を開き直して音楽も始める
-  audio.stop(); previewed = true; editor.load({ ...card, recipient: '', sender: '' }, { offer: true }); ui.app.inert = true; editor.show();
+  audio.close(); previewed = true; editor.load({ ...card, recipient: '', sender: '' }, { offer: true }); ui.app.inert = true; editor.show();
 });
 ui.previewBack.addEventListener('click', editorBack);
 

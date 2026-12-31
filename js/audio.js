@@ -20,7 +20,7 @@ export class CardAudio {
 
   /** カードを開くたびに呼ぶ。前の曲と予約済みの音はここで破棄する。 */
   open(musicId) {
-    this.stop();
+    this.stop(); this.closed = false;
     this.musicWanted = this.musicStarted = this.failed = false;
     this.ducked = false; this.quiet = false; this.endsAt = 0;
     const s = this.s;
@@ -168,6 +168,7 @@ export class CardAudio {
   }
   /** lower: 鳴っている間、BGM を下げるか */
   play(buf, volume, skip, name, lower = true) {
+    if (this.closed) return;
     const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = buf; g.gain.value = volume; src.connect(g).connect(this.master); src.start(0, skip);
     // めくれる音の間は duck() で下げるので、ここでは数えない
     this.keep({ src, g, name, until: name === 'flaps' || !lower ? 0 : this.ctx.currentTime + this.heard(buf) - skip }); this.balance();
@@ -176,7 +177,7 @@ export class CardAudio {
   cut(...names) { this.cutAt = performance.now(); for (const n of this.live) if (names.includes(n.name)) { n.until = 0; this.fade(n, 40); } this.balance(); }
 
   async startMusic() {
-    if (!this.track || !this.ctx || this.musicWanted) return;
+    if (!this.track || !this.ctx || this.musicWanted || this.closed) return;
     this.musicWanted = true;
     const session = this.session;
     const { track, s } = this;
@@ -223,6 +224,8 @@ export class CardAudio {
     node.src.onended = () => { node.src.disconnect(); node.g.disconnect(); this.live.delete(node); };
   }
 
+  /** 入力フォームを開くとき。いまの音を止め、次に open() するまで、裏で進む演出の音も鳴らさない */
+  close() { this.stop(); this.closed = true; }
   stop(fadeMs = this.s.fadeOutMs) { this.session++; this.bgm = null; for (const n of this.live) this.fade(n, fadeMs); }
   fade({ src, g }, ms) {
     try {

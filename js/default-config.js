@@ -136,18 +136,12 @@ export default {
         "label": {
           "ja": "「旗」を立てろ"
         },
-        "src": "./audio/hata.m4a",
+        "src": "./audio/hata-short.m4a",
         "startSec": 0,
-        "loopSec": 216.3,
+        "loopSec": 151.36,
         "volume": 0.78,
         "bpm": 170,
-        "beatSec": 0.121,
-        "solos": [
-          [
-            115.9,
-            138.4
-          ]
-        ]
+        "beatSec": 0.121
       },
       {
         "id": "studio",

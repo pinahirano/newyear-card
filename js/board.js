@@ -5,7 +5,7 @@ import { cellsOf } from './config.js';
 
 export const W = 1920, H = 1042;
 const COLS = 18, ROWS = 10, TOP = 23, PITCH = 99.8, LEFT = 190, STEP = 93.7, CW = 88, CH = 92, SIZE = 80;
-const POOL = [...'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわアイウエオカキクケコサシスセソタチツテト春夏秋冬東西南北山川空海月火水木金土日星花鳥風雲光音色糸石竹松梅0123456789'];
+const POOL = [...'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわアイウエオカキクケコサシスセソタチツテト春夏秋冬東西南北山川空海月火水木金土日星花鳥風雲光音色糸石竹松梅０１２３４５６７８９'];
 // 名前を差し込んで COLS を超えた行は、マスの幅を詰めて1行に収める。tight はその割合
 const rowY = (i) => TOP + i * PITCH, tight = (n) => Math.min(1, COLS / n), cellX = (i, n) => LEFT + i * STEP * tight(n);
 
@@ -60,7 +60,7 @@ export class Board {
     g.beginPath(); g.roundRect(0, 0, w, h, 6 * k); g.fillStyle = q; g.fill();
     if (ch.trim()) {
       g.font = `700 ${SIZE * k}px ${this.style.boardFont}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = gold ? this.style.boardRank : this.style.boardText;
-      const m = g.measureText(ch), dy = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, small = /[、。，．,.\-ーっゃゅょぁぃぅぇぉッャュョァィゥェォ・…〜~「」『』（）()]/.test(ch);
+      const m = g.measureText(ch), dy = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, small = /[、。，．,.\-ーっゃゅょぁぃぅぇぉッャュョァィゥェォ・…〜~～＿＾＇＂｀「」『』（）()]/.test(ch);
       g.fillText(ch, w / 2, h / 2 + (small ? 0 : dy), w * 0.96);
     }
     this.glyphs.set(key, c); return c;

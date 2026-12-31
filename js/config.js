@@ -148,9 +148,9 @@ export function fill(template, values) {
 const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ja', { granularity: 'grapheme' }) : null;
 export const graphemes = (s) => (segmenter ? Array.from(segmenter.segment(s), (x) => x.segment) : Array.from(s));
 
-/** パネルのマスに分ける。全角も半角も1文字で1マス。半角カナは全角に直す（濁点を1文字に数えないため） */
+/** パネルのマスに分ける。全角も半角も1文字で1マス。半角の英数字、記号、カナは、全角の字に直して同じ大きさで見せる */
 export function cellsOf(text) {
-  return graphemes(String(text).trim().replace(/[｡-ﾟ]+/g, (t) => t.normalize('NFKC')));
+  return graphemes(String(text).trim().replace(/[｡-ﾟ]+/g, (t) => t.normalize('NFKC'))).map((c) => (/^[!-~]$/.test(c) ? String.fromCharCode(c.charCodeAt(0) + 0xfee0) : c === '¥' ? '￥' : c));
 }
 
 export function normalizeText(s) {
