@@ -34,8 +34,8 @@ let list = [], at = -1, rank = null, single = null, lastTap = -1e9, nextBits = 0
 const panelAt = () => tm.finale.signature + lap, readyAt = () => panelAt() + tm.finale.panelIn;
 const cues = [
   ['S', () => 0, () => { audio.effect('opening'); audio.cue('start'); }],
-  ['S', () => (list.length ? tm.start.zoomEnd - 600 : 1e12), () => audio.cue('board')],
-  ['G', () => 0, () => { audio.duck(false); if (!list.length) audio.cue('board'); }],
+  ['S', () => tm.start.reveal, () => audio.cue('board')],      // 題字が抜けてスタジオが現れる瞬間
+  ['G', () => 0, () => { audio.duck(false); }],
   ['G', () => tm.finale.gate, () => audio.effect('gate')],
   ['G', () => tm.finale.music, () => audio.cue('finale')],      // ドローン出現の効果音が鳴り終わってから
   ['G', () => tm.finale.signature, () => { ui.signatureText.hidden = false; if (!reduced) confetti.add(clock.now, 160, true); nextBits = clock.now + 1500; }],
