@@ -1,6 +1,6 @@
-// 羊の楽団。ピアノ、ギター、ベース、ドラム、コーラス3匹が、曲の拍（beat）に合わせて演奏する。
+// 羊の楽団。ピアノ、ギター、ベース、ドラム、コンガ、コーラス3匹が、曲の拍（beat）に合わせて演奏する。
 import * as THREE from 'three';
-import { CHORUS, guitarBody } from './set.js';
+import { CHORUS, CONGA, guitarBody } from './set.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), tmp = V(0, 0, 0), std = (color, roughness = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, ...extra });
 const ball = new THREE.SphereGeometry(1, 14, 10), rod = new THREE.CylinderGeometry(1, 0.8, 1, 10); rod.translate(0, -0.5, 0);
@@ -51,15 +51,15 @@ class Sheep {
 }
 
 export class SheepBand {
-  /** stage: ピアノ、ギター、ベースを置くグループ / kit: ドラム一式のグループ / chorus: コーラスの譜面台のグループ / drum: ドラムの基準点 */
-  constructor(stage, kit, chorus, { floor, drum: [X, Y, Z] }) {
+  /** stage: ピアノ、ギター、ベースを置くグループ / kit: ドラム一式のグループ / chorus: コーラスの譜面台のグループ / conga: コンガのグループ / drum: ドラムの基準点 */
+  constructor(stage, kit, chorus, conga, { floor, drum: [X, Y, Z] }) {
     const mesh = (parent, geo, mat, p, r = [0, 0, 0]) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.rotation.set(...r); parent.add(m); return m; };
     this.piano = new Sheep({ at: [-0.98, floor + 0.7, -2.68], turn: Math.PI / 2 - 0.25, look: -0.75, foot: [0.17, -0.42, 0.5], bow: '#ffcf4a' });
     this.guitar = new Sheep({ at: [-3.0, floor + 0.62, -2.15], turn: 0.1, foot: [0.2, -0.4, 0], bow: '#1fae4b', look: 0.1 }); this.keys = floor + 1.02;
-    this.bass = new Sheep({ at: [3.12, floor + 0.62, -2.0], turn: -0.1, foot: [0.2, -0.4, 0], bow: '#e0312f', look: -0.12 });
+    this.bass = new Sheep({ at: [3.12, floor + 0.62, -2.0], turn: -0.1, foot: [0.2, -0.4, 0], bow: '#0b6b33', look: -0.12 });
     this.drum = new Sheep({ at: [X, Y + 0.8, Z - 0.95], foot: [0.24, -0.52, 0.42], bow: '#5ab8ff', shades: true });
     stage.add(this.piano.group, this.guitar.group, this.bass.group); kit.add(this.drum.group); mesh(kit, new THREE.CylinderGeometry(0.34, 0.3, 0.72, 20), hoof, [X, Y + 0.36, Z - 0.95]);
-    // 緑色のエレキギターと、赤いエレキベース。棹は右上へ。ベースは棹が長く、弦は4本で糸巻きが大きい
+    // 緑色のエレキギターと、濃い緑のエレキベース。棹は右上へ。ベースは棹が長く、弦は4本で糸巻きが大きい
     const cube = (w, h, d) => new THREE.BoxGeometry(w, h, d), neck = std('#e3b878', 0.45), steel = std('#e9efec', 0.25);
     const electric = (sheep, { at, tilt, color, glow, size = 1, long, strings, peg }) => {
       const g = sheep.node(sheep.body), paint = std(color, 0.22, { emissive: glow, emissiveIntensity: 0.35 }), shape = new THREE.Shape(), end = 0.075 + long; guitarBody(shape); g.position.set(...at); g.rotation.z = tilt;
@@ -67,7 +67,7 @@ export class SheepBand {
       for (const x of [0, -0.14]) mesh(g, cube(0.055, 0.17, 0.03), dark, [x, 0, 0.11]); mesh(g, cube(0.05, 0.17, 0.035), steel, [-0.28, 0, 0.115]); for (const [x, y] of [[-0.24, -0.2], [-0.35, -0.17]]) { const k = mesh(g, ball, steel, [x, y, 0.11]); k.scale.setScalar(0.028); }
       for (let i = 0; i < strings; i++) mesh(g, cube(long + 0.41, 0.006, 0.006), steel, [(long - 0.15) / 2, 0.044 * (i / (strings - 1) - 0.5), 0.142]); for (let i = 0; i < 4; i++) mesh(g, ball, steel, [end + 0.025 + i * peg * 2.5, 0.09, 0.1]).scale.setScalar(peg);
     };
-    electric(this.guitar, { at: [-0.06, 0.32, 0.5], tilt: 0.34, color: '#0fa63f', glow: '#0a8a32', long: 0.95, strings: 3, peg: 0.018 }); electric(this.bass, { at: [-0.1, 0.3, 0.5], tilt: BASS_TILT, color: '#d8232a', glow: '#a01218', size: 1.12, long: 1.24, strings: 4, peg: 0.026 });
+    electric(this.guitar, { at: [-0.06, 0.32, 0.5], tilt: 0.34, color: '#0fa63f', glow: '#0a8a32', long: 0.95, strings: 3, peg: 0.018 }); electric(this.bass, { at: [-0.1, 0.3, 0.5], tilt: BASS_TILT, color: '#07522a', glow: '#04391b', size: 1.12, long: 1.24, strings: 4, peg: 0.026 });
     // コーラス。譜面台の後ろに並び、1匹に1本ずつスタンドマイクを置く。片手はスタンドに添える
     const pole = (a, b, r, mat) => { const d = b.clone().sub(a), m = mesh(chorus, new THREE.CylinderGeometry(r, r, d.length(), 12), mat, a.clone().lerp(b, 0.5).toArray()); m.quaternion.setFromUnitVectors(UP, d.normalize()); return m; };
     this.chorus = ['#ff8fb8', '#ffa53a', '#b48cff'].map((bow, i) => {
@@ -76,10 +76,12 @@ export class SheepBand {
       mesh(chorus, new THREE.CylinderGeometry(0.19, 0.21, 0.04, 24), dark, [x, Y + 0.02, z]); pole(V(x, Y, z), top, 0.02, steel); pole(top.clone().lerp(head, -0.25), back, 0.016, steel); mesh(chorus, ball, dark, top.toArray()).scale.setScalar(0.04);
       pole(back, head, 0.034, dark); mesh(chorus, ball, steel, head.toArray()).scale.setScalar(0.068); c.grip = c.local(x, Y + 1.3, z + 0.02); return c;
     });
+    // コンガ。3本の後ろに立ち、両手で皮をたたく
+    this.conga = new Sheep({ at: [CONGA, Y + 0.66, -7.32], foot: [0.2, -0.42, 0], bow: '#e0312f', look: 0.08 }); conga.add(this.conga.group); this.skins = [[5.5, -6.45], [6.1, -6.35], [6.65, -6.75]].map(([x, z]) => this.conga.local(x, Y + 1.36, z));
     // ばち
     const wood = std('#f0cf98', 0.5); this.sticks = [0, 1].map(() => { const m = new THREE.Mesh(rod, wood); m.scale.set(0.03, 1, 0.03); this.drum.body.add(m); this.drum.movers.push(m); return m; });
     this.hits = { cymbal: this.drum.local(X - 0.95, Y + 1.72, Z - 0.05), tomL: this.drum.local(X - 0.3, Y + 1.38, Z), tomR: this.drum.local(X + 0.25, Y + 1.39, Z), crash: this.drum.local(X + 0.9, Y + 1.79, Z - 0.05) };
-    this.movers = [this.piano, this.guitar, this.bass, this.drum, ...this.chorus].flatMap((s) => s.movers);
+    this.movers = [this.piano, this.guitar, this.bass, this.drum, this.conga, ...this.chorus].flatMap((s) => s.movers);
   }
 
   update(beat, now, calm) {
@@ -98,6 +100,8 @@ export class SheepBand {
       const w = Math.sin((Math.PI * beat) / 2); c.body.rotation.z = 0.09 * w * on; c.mouth.scale.y = on ? 0.3 + 0.8 * lift(beat / 2 + 0.5) : 0.8;
       c.reach(c.arms[0], c.grip.clone().setY(c.grip.y - c.body.position.y).applyAxisAngle(V(0, 0, 1), -c.body.rotation.z)); c.reach(c.arms[1], V(0.56 - 0.1 * w * on, 0.86 + 0.12 * lift(beat / 2) * on, 0.34));
     });
+    // コンガ: 両手で交互に半拍ずつたたく。左手は左と中央、右手は中央と右の皮を行き来する
+    { const c = this.conga, h = this.skins; c.groove(beat, now, on, 4.6); [0, 1].forEach((i) => { const b = beat + i * 0.5, k = ((Math.floor(b) % 4) + 4) % 4, to = h[i ? (k === 1 ? 1 : 2) : k === 2 ? 1 : 0].clone(), next = h[i ? ((k + 1) % 4 === 1 ? 1 : 2) : (k + 1) % 4 === 2 ? 1 : 0], f = frac(b); to.lerp(next, on * f * f * (3 - 2 * f)); to.y += 0.24 * lift(b) * on - c.body.position.y; c.reach(c.arms[i], to); }); }
     // ドラム: 片手はシンバルを毎拍、もう片手は太鼓を2拍に1回。16拍ごとの最後の4拍は両手で太鼓を回す
     drum.groove(beat, now, on, 2.4); const roll = ((beat % 16) + 16) % 16 >= 12, n = Math.floor(beat * 2), h = this.hits;
     const plan = roll ? [[n % 4 < 2 ? h.tomL : h.cymbal, lift(beat) * 0.22], [n % 4 < 2 ? h.tomR : h.crash, lift(beat + 0.5) * 0.22]] : [[h.cymbal, lift(beat) * 0.24], [h.tomR, lift((beat + 1) / 2) * 0.42]];

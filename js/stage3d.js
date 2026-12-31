@@ -5,10 +5,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { FOV, TAN2, BOARD, RISER, RING, STAIRS, KIT, CHORUS, clamp, lerp, smooth, smoother, rng, solveSet, cameraPose, boardLift, project } from './set.js';
+import { FOV, TAN2, BOARD, RISER, RING, STAIRS, KIT, CHORUS, CONGA, clamp, lerp, smooth, smoother, rng, solveSet, cameraPose, boardLift, project } from './set.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 import { SheepBand } from './sheep.js';
+import { Robot } from './robot3d.js';
 import { buildPiano } from './piano.js';
 
 const TIERS = [
@@ -153,13 +154,13 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     const X = KIT, Z = -6.7, bass = cyl(0.52, 0.52, 0.5, shell, X, y + 0.55, Z); bass.rotation.x = Math.PI / 2; const head = cyl(0.5, 0.5, 0.02, skin, X, y + 0.55, Z + 0.26); head.rotation.x = Math.PI / 2; const hoop = add(new THREE.TorusGeometry(0.52, 0.03, 10, 40), chrome, X, y + 0.55, Z + 0.26); hoop.rotation.z = 0;
     for (const [x, yy, z, r, h] of [[-0.3, 1.22, 0, 0.2, 0.22], [0.25, 1.22, 0, 0.22, 0.24], [-0.85, 0.62, 0.1, 0.25, 0.42], [0.85, 0.7, 0.1, 0.23, 0.18]]) { cyl(r, r, h, shell, X + x, y + yy, Z + z).rotation.x = 0.15; cyl(r, r, 0.02, skin, X + x, y + yy + h / 2 + 0.01, Z + z).rotation.x = 0.15; }
     for (const [x, h, r] of [[-1.05, 1.65, 0.34], [1.0, 1.72, 0.36], [-1.4, 1.1, 0.24]]) { const c = cyl(0.03, r, 0.05, brass, X + x, y + h, Z); c.rotation.z = x > 0 ? 0.18 : -0.18; cyl(0.016, 0.016, h, chrome, X + x, y + h / 2, Z); }
-    this.kit = pack(mark); this.band = new SheepBand(G, this.kit, this.chorus, { floor: f, drum: [X, y, Z] });
+    this.kit = pack(mark); this.band = new SheepBand(G, this.kit, this.chorus, this.conga, { floor: f, drum: [X, y, Z] });
   }
 
   buildFloor() {
     // 映り込みは、上下を反転した写しを半透明の床の下に置いて表す
-    this.mirrorSet = this.set.clone(true); this.mirrorSet.scale.y = -1; this.scene.add(this.mirrorSet);
-    const A = [], B = []; this.set.traverse((o) => A.push(o)); this.mirrorSet.traverse((o) => B.push(o)); this.pairs = [this.boardG, this.halo, this.kit, this.conga, this.chorus, ...this.band.movers].map((o) => [o, B[A.indexOf(o)]]);
+    this.robot = new Robot(); this.set.add(this.robot.group); this.mirrorSet = this.set.clone(true); this.mirrorSet.scale.y = -1; this.scene.add(this.mirrorSet);
+    const A = [], B = []; this.set.traverse((o) => A.push(o)); this.mirrorSet.traverse((o) => B.push(o)); this.pairs = [this.boardG, this.halo, this.kit, this.conga, this.chorus, ...this.band.movers, ...this.robot.movers].map((o) => [o, B[A.indexOf(o)]]);
     this.floor = new THREE.ShaderMaterial({ transparent: true, uniforms: { ...this.u, solid: { value: 0 } }, vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform float power,flash,solid,dim;varying vec3 w;void main(){vec2 g=abs(fract(w.xz/2.4)-.5);vec2 fw=fwidth(w.xz/2.4);float l=1.-min(smoothstep(0.,fw.x*1.4+.004,.5-g.x),smoothstep(0.,fw.y*1.4+.004,.5-g.y));
  float far=smoothstep(24.,-9.,w.z);vec3 c=mix(vec3(.02,.10,.055),vec3(.06,.34,.17),far)*(.18+.9*power+.35*flash)+vec3(.25,.55,.32)*l*.05*(.3+power);gl_FragColor=vec4(c*dim,mix(mix(.72,.50,far),1.,solid));${OUT}}` });
@@ -188,7 +189,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
 
   resize(w, h, dpr) {
     Object.assign(this, { w, h, dpr }); const S = this.sets = solveSet(w / h), n = S.narrow;
-    this.boardG.position.set(S.board.x, S.board.y, BOARD.z); this.kit.position.x = S.kit - KIT; this.chorus.position.x = S.chorus - CHORUS.x; this.conga.position.x = n ? 4 : 0;
+    this.boardG.position.set(S.board.x, S.board.y, BOARD.z); this.kit.position.x = S.kit - KIT; this.chorus.position.x = S.chorus - CHORUS.x; this.conga.position.x = S.conga - CONGA;
     const top = this.rigY = S.wide.y + S.wide.h * (n ? 0.43 : 0.49); this.rig.position.set(0, top, -8.4); this.beams.forEach((b, i) => { b.pivot.position.x = (i - 3.5) * (n ? 1.75 : 2.7); b.pivot.scale.setScalar(n ? 1.15 : 0.9); });
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.applyTier();
   }
@@ -223,7 +224,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     this.rig.position.y = this.rigY + end * (this.sets.narrow ? this.sets.wide.h * 0.12 : 4);      // 最後は、ドローンの文字に重ならない高さへ上げる
     // スポットライト。順に灯り、ゆっくり首を振る
     this.beams.forEach((b, i) => { const on = S < 0 ? 0 : smooth(S - st.lights - Math.abs(i - 3.5) * 170, 0, 260); b.u.on.value = on * lerp(1, 0.6, end) * (1 + u.flash.value * 0.8); b.eye.material.opacity = on * 0.8; b.pivot.rotation.z = (i - 3.5) * -0.05 + (calm ? 0 : 0.2 * Math.sin(now * 0.00042 + i * 1.7)); b.pivot.rotation.x = 0.08 + (calm ? 0 : 0.06 * Math.sin(now * 0.0003 + i)); });
-    this.band.update(v.beat, now, calm);
+    this.band.update(v.beat, now, calm); this.robot.update(v.run, this.sets);
     if (this.smoke.visible) for (const s of this.smoke.children) { const d = s.userData; s.position.set(((d.x + now * 0.0003 * (0.5 + d.s) + 60) % 24) - 12, 0.7 + 0.2 * Math.sin(now * 0.0004 + d.s * 9), d.z); s.material.opacity = (0.05 + 0.1 * lit) * (1 - Math.pow(Math.abs(s.position.x) / 12, 3)); }
     if (this.board.draw(v.B)) this.boardTex.needsUpdate = true;
     if (this.mirrorSet.visible) for (const [a, b] of this.pairs) { b.position.copy(a.position); b.rotation.copy(a.rotation); b.scale.copy(a.scale); b.visible = a.visible; }

@@ -13,17 +13,17 @@ export default {
     "news": [
       {
         "rank": 10,
-        "headline": "心よりお祈りいたします",
+        "headline": "今年も豊かで幸多き年となりますよう⭐️",
         "date": ""
       },
       {
         "rank": 9,
-        "headline": "本年が幸多き年となりますよう",
+        "headline": "変化の中にこそチャンスありと言います",
         "date": ""
       },
       {
         "rank": 8,
-        "headline": "２０２７年は変化の多い年になりそうです",
+        "headline": "２０２７年は変化の激しい年になりそうです",
         "date": ""
       },
       {
@@ -38,7 +38,7 @@ export default {
       },
       {
         "rank": 5,
-        "headline": "エンゲル係数の低い１年でした😆",
+        "headline": "エンゲル係数のとても低い１年でした😆",
         "date": ""
       },
       {
@@ -58,7 +58,7 @@ export default {
       },
       {
         "rank": 1,
-        "headline": "２０２６年もお世話になりました",
+        "headline": "２０２６年も大変お世話になりました！",
         "date": ""
       }
     ]

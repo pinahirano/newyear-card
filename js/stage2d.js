@@ -1,5 +1,6 @@
 // 3D描画を使えない環境向けの簡易描画。操作と演出の順序は本編と同じ。
 import { BOARD, CHORUS, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
+import { LANE, SIZE, robotAt } from './robot.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 
@@ -52,7 +53,7 @@ export class Stage2D {
     sheep(g, P(-0.98, 1.0, RING.z), { beat: bt, bow: '#ffcf4a', side: 1, feet: [[0.32, -0.42], [0.42, -0.38]], hands: [[0.66, 0.26 + 0.12 * hop(bt)], [0.7, 0.26 + 0.12 * hop(bt + 0.5)]] });
     const electric = (px, py, tilt, color, k, long) => (at, s) => { const [x, y] = at(px, py); g.save(); g.translate(x, y); g.rotate(-tilt); g.scale(s, -s); g.fillStyle = color; g.save(); g.scale(k, k); g.beginPath(); guitarBody(g); g.fill(); g.restore(); const bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(x - W / 2, y - H / 2, W, H); }; bar(0.075 + long / 2, 0, long, 0.08, '#e3b878'); bar(0.16 + long, 0.015, 0.2 * k, 0.13, color); for (const x of [0, -0.14]) bar(x, 0, 0.055, 0.17, '#15110f'); bar(-0.28, 0, 0.05, 0.17, '#e9efec'); g.restore(); };
     sheep(g, P(-2.9, 0.92, RING.z), { beat: bt, bow: '#1fae4b', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.1, 0.32 + 0.1 * Math.cos(6.283 * bt)], [0.52, 0.5]], prop: electric(-0.08, 0.3, 0.34, '#12a844', 1, 0.95) });
-    sheep(g, P(3.12, 0.92, -2.0), { beat: bt, bow: '#e0312f', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.12, 0.27 + 0.07 * hop(bt)], [0.48, 0.68]], prop: electric(-0.1, 0.28, 0.6, '#d8232a', 1.12, 1.24) });
+    sheep(g, P(3.12, 0.92, -2.0), { beat: bt, bow: '#0b6b33', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.12, 0.27 + 0.07 * hop(bt)], [0.48, 0.68]], prop: electric(-0.1, 0.28, 0.6, '#07522a', 1.12, 1.24) });
     // コーラス。1匹ずつ、譜面台の後ろで、スタンドマイクに向かって歌う
     for (const [i, bow] of ['#ff8fb8', '#ffa53a', '#b48cff'].entries()) {
       const x = sets.chorus + (i - 1) * CHORUS.gap, w = 0.08 * Math.sin((Math.PI * bt) / 2), y = RISER.y, z = -6.6;
@@ -61,6 +62,9 @@ export class Stage2D {
         line([m - 0.17, y + 0.02, -6.62], [m + 0.17, y + 0.02, -6.62], 0.05, '#0b120e'); line([m, y, -6.62], [m, y + 1.5, -6.62], 0.04, '#dfe8e3'); line([m - 0.12, y + 1.46, -6.62], [x - 0.17, y + 1.6, -6.5], 0.035, '#dfe8e3'); line([x - 0.17, y + 1.6, -6.5], [x, y + 1.66, -6.48], 0.07, '#15110f'); g.fillStyle = '#e9efec'; g.beginPath(); g.arc(e.x, e.y, 0.07 * e.s, 0, 7); g.fill(); }
       const blk = '#0b120e'; poly([[x - 0.39, y + 0.77, z], [x + 0.39, y + 0.77, z], [x + 0.39, y + 1.18, z], [x - 0.39, y + 1.18, z]], blk); poly([[x - 0.025, y, z], [x + 0.025, y, z], [x + 0.025, y + 0.8, z], [x - 0.025, y + 0.8, z]], blk); poly([[x - 0.2, y, z], [x + 0.2, y, z], [x, y + 0.2, z]], blk);
     }
+    // コンガ
+    { const x = sets.conga, y = RISER.y; sheep(g, P(x, y + 0.66, -7.32), { beat: bt, bow: '#e0312f', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.42, 0.5 + 0.18 * hop(bt)], [0.42, 0.5 + 0.18 * hop(bt + 0.5)]] });
+      for (const [d, z] of [[-0.58, -6.4], [0.57, -6.7], [0.02, -6.3]]) { poly([[-0.29, 1.15], [0.29, 1.15], [0.33, 0.85], [0.2, 0.1], [-0.2, 0.1], [-0.33, 0.85]].map(([a, b]) => [x + d + a, y + b, z]), '#8f4a1e'); poly([[-0.3, 1.14], [0.3, 1.14], [0.3, 1.24], [-0.3, 1.24]].map(([a, b]) => [x + d + a, y + b, z]), '#f2f0ea'); } }
     const dq = P(sets.kit, RISER.y + 0.8, -7.4); sheep(g, dq, { beat: bt, bow: '#5ab8ff', shades: true, feet: [[-0.24, -0.5], [0.24, -0.5]], hands: [[-0.5, 0.62 + 0.18 * hop(bt)], [0.35, 0.5 + 0.3 * hop((bt + 1) / 2)]] });
     { const u = dq.s, disc = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(dq.x + x * u, dq.y - y * u, a * u, b * u, 0, 0, 7); g.fill(); }, bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(dq.x + x * u, dq.y - y * u, W * u, H * u); };
       bar(-1.03, 0.9, 0.04, 1.65, '#9fb8a8'); bar(0.99, 0.95, 0.04, 1.7, '#9fb8a8'); disc(-1.01, 0.9, 0.36, 0.06, '#d9b44a'); disc(1.01, 0.96, 0.38, 0.06, '#d9b44a'); for (const [x, y, W, H] of [[-0.5, 0.54, 0.4, 0.24], [0.08, 0.54, 0.44, 0.26], [-1.1, 0.02, 0.5, 0.44], [0.64, 0.02, 0.44, 0.3]]) { bar(x, y, W, H, '#a9cbb8'); disc(x + W / 2, y, W / 2, 0.05, '#f2f0ea'); } disc(0, -0.25, 0.53, 0.53, '#7fa893'); disc(0, -0.25, 0.47, 0.47, '#f2f0ea'); }
@@ -74,6 +78,12 @@ export class Stage2D {
       if (this.sign) g.drawImage(this.sign, o.x - 2.45 * o.s, o.y - (sy + 0.356) * o.s, 4.9 * o.s, 0.713 * o.s);
       this.board.draw(v.B); const fw = BOARD.faceW * o.s, fh = (fw * BH) / BW; g.drawImage(this.board.canvas, o.x - fw / 2, o.y - fh / 2, fw, fh); const dim = 0.5 * (1 - lit); if (dim > 0) { g.fillStyle = `rgba(1,8,4,${dim})`; g.fillRect(o.x - fw / 2, o.y - fh / 2, fw, fh); }
       const X = BOARD.w / 2 - 0.19, Y = BOARD.h / 2 - 0.19; for (let i = 0; i < 34; i++) { const x = lerp(-X, X, i / 33); dot(P(x + sets.board.x, by + Y, BOARD.z), 0.055, i); dot(P(x + sets.board.x, by - Y, BOARD.z), 0.055, -i); } for (let i = 1; i < 17; i++) { const y = lerp(-Y, Y, i / 17); dot(P(sets.board.x - X, by + y, BOARD.z), 0.055, i); dot(P(sets.board.x + X, by + y, BOARD.z), 0.055, -i); }
+    }
+    // 手前を通り過ぎるヒューマノイド
+    const bot = robotAt(v.run, sets); if (bot) {
+      const J = (p) => P(bot.x0 + p[0] * SIZE, p[1] * SIZE, LANE), line = (pts, r, c) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = J(p); g.lineWidth = r * SIZE * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c) => { const q = J(p); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * SIZE * q.s, 0, 7); g.fill(); };
+      line([bot.neck, bot.elbow, bot.hand], 0.11, '#c3cfca'); line([bot.hip, bot.knee, bot.foot], 0.17, '#d3ddd9'); line([bot.hip, bot.neck], 0.29, '#f1f5f3'); line([bot.neck, bot.elbow, bot.hand], 0.1, '#f1f5f3'); for (const p of [bot.knee, bot.elbow, bot.hand, bot.foot]) disc(p, 0.065, '#23282c');
+      disc(bot.head, 0.165, '#f1f5f3'); const eye = [bot.head[0] - Math.cos(bot.tilt) * 0.09, bot.head[1] + Math.sin(bot.tilt) * 0.09]; disc(eye, 0.09, '#050a0c'); disc(eye, 0.035, '#7dffd8');
     }
     this.mouth = P(0, 1.6, RING.z); if (open) { const m = this.mouth, R = 6 * m.s, q = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, R); q.addColorStop(0, `rgba(200,255,170,${0.55 * open})`); q.addColorStop(1, 'rgba(120,255,120,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = q; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
   }

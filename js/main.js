@@ -33,6 +33,8 @@ let state = 'LOAD', fired = new Set(), stage = null, manual = false, last = 0, u
 let list = [], at = -1, rank = null, lastTap = -1e9, nextBits = 0;
 // ドローンが最後の場面（名前）まで見せ終えた時刻
 const readyAt = () => tm.finale.signature + lap;
+/** ドローンが1周するたびに、ヒューマノイドが手前を通り過ぎる。通り始めてからのミリ秒（まだなら -1） */
+const running = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); return t < 0 ? -1 : t % (lap + tm.droneShow.morph); };
 const cues = [
   ['S', () => 0, () => { audio.effect('opening'); audio.cue('start'); }],
   ['S', () => tm.start.reveal, () => audio.cue('board')],      // 題字が抜けてスタジオが現れる瞬間
@@ -47,7 +49,7 @@ const drones = new Drones(ui.drones, { reduced }), confetti = new Confetti(ui.co
 
 function view() {
   const since = (z) => (z < 0 ? -1 : clock.now - z), fixed = rank && clock.now >= rank.f;
-  return { now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length, beat: audio.beat(clock.now), state, reduced };
+  return { now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length, run: running(), beat: audio.beat(clock.now), state, reduced };
 }
 function stateAt({ T, S, G }) {
   if (clock.t0 < 0) return 'LOAD';
@@ -156,7 +158,7 @@ function open(next, { asPreview = false, final = false } = {}) {
   stage.board.clear(); audio.open(card.musicId); applyText(); layout();
   if (final) {
     // 編集画面から元のカードの完成画面へ戻る。途中の合図と音は繰り返さない。
-    clock.now += 9e4; clock.s0 = clock.now - 6e4; finish(clock.now - readyAt() - 3e3); at = list.length;
+    clock.now += 9e4; clock.s0 = clock.now - 6e4; finish(clock.now - readyAt() - stage.sets.run.ms - 500); at = list.length;
     audio.quiet = true; runCues(); audio.quiet = false;
   }
   setState(stateAt(view())); paint();

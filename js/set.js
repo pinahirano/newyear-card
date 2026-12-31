@@ -20,6 +20,8 @@ export const RING = { y: 1.5, z: -2.2, rx: 4.75, rz: 2.65, rise: 1.15, inner: 0.
 export const KIT = 8.6;
 /** コーラスの3匹の中央の、横の位置と間隔。縦画面では内側へ寄せる */
 export const CHORUS = { x: -7.5, gap: 1.5 };
+/** コンガ3本の中央の、横の位置。縦画面ではコーラスとドラムの間へ寄せる */
+export const CONGA = 6.08;
 export const STAIRS = { x: 5.45, w: 11, n: 10, front: 0.9 };
 
 /** 画面の縦横比に合わせた、パネルの置き場所と3つの構図。h はパネルの面で画面に入る高さ。 */
@@ -29,12 +31,16 @@ export function solveSet(asp) {
   const wideH = Math.max(narrow ? 17 : 13.2, (narrow ? 13.4 : 19) / asp);
   const zoomH = Math.max(full / 0.84, BOARD.w / 0.965 / asp);
   const finalH = wideH * (narrow ? 0.92 : 1.08);
+  const finalY = (narrow ? 5.6 : top + 0.75 - wideH / 2) + (narrow ? 1 : 0.6), near = finalH / (finalH - 7.9 * TAN2);      // near: 手前の通り道（z = 1.9）が、パネルの面の何倍に見えるか
   const wideY = narrow ? 5.6 : top + 0.75 - wideH / 2, bottom = board.y - BOARD.h / 2;
   return {
     narrow, board, kit: narrow ? 4.9 : KIT, chorus: narrow ? -3.6 : CHORUS.x, lift: Math.max(wideY + wideH * 0.56, wideY + 1 + finalH / 2) - bottom + 0.5,      // これだけ上げると画面の外に隠れる
+    conga: narrow ? 1.2 : CONGA,
+    // ヒューマノイドの通り道。half: 画面の外までの横の距離 / dip: 足元が入るようにカメラを下げる量 / lead: カメラが下がる時間
+    run: { half: (finalH * asp) / 2 / near + 1.8, dip: Math.max(0, finalY - (finalH / 2 - 0.5) / near), lead: 800, ms: 1600 + (((finalH * asp) / near + 3.6) / 3.81) * 1050 },
     wide: { x: 0, y: wideY, h: wideH },
     zoom: { x: board.x, y: mid - zoomH * (narrow ? 0.03 : 0.015), h: zoomH },
-    final: { x: 0, y: wideY + (narrow ? 1 : 0.6), h: finalH },
+    final: { x: 0, y: finalY, h: finalH },
   };
 }
 /** グランドピアノ。x0: 鍵盤側の端 / back: 奥の長い辺の z / top: 床から縁まで / open: 大屋根を開く角度 */
@@ -63,7 +69,9 @@ export function cameraPose(set, v, tm) {
   // 発表中のわずかな寄り引き。確定の瞬間に少しだけ寄る
   const live = v.skipZoom ? 0 : smooth(S, st.zoomEnd, st.first + 800);
   p = { ...p, h: p.h * (1 + live * (0.008 * Math.sin(now * 0.0006) - (F >= 0 ? 0.022 * smooth(F, 0, 90) * (1 - smooth(F, 90, 900)) : 0))) };
-  return G < 0 ? p : mix(p, set.final, smoother(G, 0, fi.pullBack));
+  if (G < 0) return p;
+  const q = mix(p, set.final, smoother(G, 0, fi.pullBack)), { dip, lead, ms } = set.run;
+  return v.run >= 0 ? { ...q, y: q.y - dip * smoother(v.run, 0, lead) * (1 - smoother(v.run, ms - lead, ms)) } : q;
 }
 /** パネルを定位置からどれだけ上げておくか。天井から下りてきて、発表が終わると上がって消える。発表がないときは出さない。 */
 export function boardLift(set, v, tm) {
