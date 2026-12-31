@@ -195,10 +195,6 @@ export default {
       "first": {
         "src": "./audio/first.m4a",
         "volume": 0.65
-      },
-      "gate": {
-        "src": "./audio/gate.m4a",
-        "volume": 0.45
       }
     }
   },

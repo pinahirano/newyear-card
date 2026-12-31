@@ -37,8 +37,7 @@ const cues = [
   ['S', () => 0, () => { audio.effect('opening'); audio.cue('start'); }],
   ['S', () => tm.start.reveal, () => audio.cue('board')],      // 題字が抜けてスタジオが現れる瞬間
   ['G', () => 0, () => { audio.duck(false); }],
-  ['G', () => tm.finale.gate, () => audio.effect('gate')],
-  ['G', () => tm.finale.music, () => audio.cue('finale')],      // ドローン出現の効果音が鳴り終わってから
+  ['G', () => tm.finale.music, () => audio.cue('finale')],      // ドローンが見出しを描き終えてから
   ['G', () => tm.finale.signature, () => { ui.signatureText.hidden = false; if (!reduced) confetti.add(clock.now, 160, true); nextBits = clock.now + 1500; }],
   ['G', () => tm.finale.greeting, () => { document.body.dataset.greet = ''; }],
   ['G', panelAt, () => { if (showPanel()) { ui.panel.hidden = false; ui.panel.inert = true; } }],
