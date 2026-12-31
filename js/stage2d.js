@@ -52,10 +52,12 @@ export class Stage2D {
     sheep(g, P(-0.98, 1.0, RING.z), { beat: bt, bow: '#ffcf4a', side: 1, feet: [[0.32, -0.42], [0.42, -0.38]], hands: [[0.66, 0.26 + 0.12 * hop(bt)], [0.7, 0.26 + 0.12 * hop(bt + 0.5)]] });
     sheep(g, P(-2.9, 0.92, RING.z), { beat: bt, bow: '#1fae4b', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.1, 0.32 + 0.1 * Math.cos(6.283 * bt)], [0.52, 0.5]],
       prop: (at, s) => { const [x, y] = at(-0.08, 0.3); g.save(); g.translate(x, y); g.rotate(-0.34); g.scale(s, -s); g.fillStyle = '#12a844'; g.beginPath(); guitarBody(g); g.fill(); const bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(x - W / 2, y - H / 2, W, H); }; bar(0.55, 0, 0.95, 0.08, '#e3b878'); bar(1.11, 0.015, 0.2, 0.13, '#12a844'); for (const x of [0, -0.14]) bar(x, 0, 0.055, 0.17, '#15110f'); bar(-0.28, 0, 0.05, 0.17, '#e9efec'); g.restore(); } });
-    // コーラス。1匹ずつ、譜面台の後ろでマイクを持って歌う
+    // コーラス。1匹ずつ、譜面台の後ろで、スタンドマイクに向かって歌う
     for (const [i, bow] of ['#ff8fb8', '#ffa53a', '#b48cff'].entries()) {
       const x = sets.chorus + (i - 1) * CHORUS.gap, w = 0.08 * Math.sin((Math.PI * bt) / 2), y = RISER.y, z = -6.6;
-      sheep(g, P(x, y + 0.62, -7.35), { beat: bt, bow, feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.17, 0.62], [0.56 - w, 0.86 + 0.12 * hop(bt / 2)]], sing: 0.3 + 0.8 * hop(bt / 2 + 0.5), prop: (at, s) => { g.lineCap = 'round'; g.strokeStyle = '#15110f'; g.lineWidth = 0.06 * s; g.beginPath(); g.moveTo(...at(-0.17, 0.62)); g.lineTo(...at(-0.11, 0.78)); g.stroke(); g.fillStyle = '#e9efec'; g.beginPath(); g.arc(...at(-0.1, 0.82), 0.06 * s, 0, 7); g.fill(); } });
+      sheep(g, P(x, y + 0.62, -7.35), { beat: bt, bow, feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.35, 0.5], [0.56 - w, 0.86 + 0.12 * hop(bt / 2)]], sing: 0.3 + 0.8 * hop(bt / 2 + 0.5) });
+      { const line = (a, b, r, c) => { const p = P(...a), q = P(...b); g.lineCap = 'round'; g.strokeStyle = c; g.lineWidth = r * p.s; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }, m = x - 0.47, e = P(x, y + 1.66, -6.48);
+        line([m - 0.17, y + 0.02, -6.62], [m + 0.17, y + 0.02, -6.62], 0.05, '#0b120e'); line([m, y, -6.62], [m, y + 1.5, -6.62], 0.04, '#dfe8e3'); line([m - 0.12, y + 1.46, -6.62], [x - 0.17, y + 1.6, -6.5], 0.035, '#dfe8e3'); line([x - 0.17, y + 1.6, -6.5], [x, y + 1.66, -6.48], 0.07, '#15110f'); g.fillStyle = '#e9efec'; g.beginPath(); g.arc(e.x, e.y, 0.07 * e.s, 0, 7); g.fill(); }
       const blk = '#0b120e'; poly([[x - 0.39, y + 0.77, z], [x + 0.39, y + 0.77, z], [x + 0.39, y + 1.18, z], [x - 0.39, y + 1.18, z]], blk); poly([[x - 0.025, y, z], [x + 0.025, y, z], [x + 0.025, y + 0.8, z], [x - 0.025, y + 0.8, z]], blk); poly([[x - 0.2, y, z], [x + 0.2, y, z], [x, y + 0.2, z]], blk);
     }
     const dq = P(sets.kit, RISER.y + 0.8, -7.4); sheep(g, dq, { beat: bt, bow: '#5ab8ff', shades: true, feet: [[-0.24, -0.5], [0.24, -0.5]], hands: [[-0.5, 0.62 + 0.18 * hop(bt)], [0.35, 0.5 + 0.3 * hop((bt + 1) / 2)]] });

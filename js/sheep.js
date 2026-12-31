@@ -62,10 +62,13 @@ export class SheepBand {
     mesh(g, new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelThickness: 0.02, bevelSize: 0.018, bevelSegments: 3, curveSegments: 14 }), green, [0, 0, 0]); mesh(g, cube(0.95, 0.075, 0.045), neck, [0.55, 0, 0.115]); mesh(g, cube(0.2, 0.13, 0.04), green, [1.11, 0.015, 0.1]);
     for (const x of [0, -0.14]) mesh(g, cube(0.055, 0.17, 0.03), dark, [x, 0, 0.11]); mesh(g, cube(0.05, 0.17, 0.035), steel, [-0.28, 0, 0.115]); for (const [x, y] of [[-0.24, -0.2], [-0.35, -0.17]]) { const k = mesh(g, ball, steel, [x, y, 0.11]); k.scale.setScalar(0.028); }
     for (const y of [-0.022, 0, 0.022]) mesh(g, cube(1.36, 0.006, 0.006), steel, [0.4, y, 0.142]); for (let i = 0; i < 4; i++) mesh(g, ball, steel, [1.05 + i * 0.045, 0.09, 0.1]).scale.setScalar(0.018);
-    // コーラス。譜面台の後ろに並び、片手にマイクを持つ
+    // コーラス。譜面台の後ろに並び、1匹に1本ずつスタンドマイクを置く。片手はスタンドに添える
+    const pole = (a, b, r, mat) => { const d = b.clone().sub(a), m = mesh(chorus, new THREE.CylinderGeometry(r, r, d.length(), 12), mat, a.clone().lerp(b, 0.5).toArray()); m.quaternion.setFromUnitVectors(UP, d.normalize()); return m; };
     this.chorus = ['#ff8fb8', '#ffa53a', '#b48cff'].map((bow, i) => {
       const c = new Sheep({ at: [CHORUS.x + (i - 1) * CHORUS.gap, Y + 0.62, -7.35], turn: 0.12, foot: [0.2, -0.4, 0], bow, sings: true }); chorus.add(c.group);
-      const m = new THREE.Group(); m.position.set(-0.13, 0.72, 0.6); m.rotation.z = -0.35; c.body.add(m); mesh(m, new THREE.CylinderGeometry(0.035, 0.025, 0.24, 12), dark, [0, -0.1, 0]); mesh(m, ball, steel, [0, 0.05, 0]).scale.setScalar(0.06); return c;
+      const x = CHORUS.x + (i - 1) * CHORUS.gap - 0.47, z = -6.62, top = V(x, Y + 1.5, z), head = V(x + 0.47, Y + 1.66, -6.48), back = head.clone().lerp(top, 0.36);
+      mesh(chorus, new THREE.CylinderGeometry(0.19, 0.21, 0.04, 24), dark, [x, Y + 0.02, z]); pole(V(x, Y, z), top, 0.02, steel); pole(top.clone().lerp(head, -0.25), back, 0.016, steel); mesh(chorus, ball, dark, top.toArray()).scale.setScalar(0.04);
+      pole(back, head, 0.034, dark); mesh(chorus, ball, steel, head.toArray()).scale.setScalar(0.068); c.grip = c.local(x, Y + 1.3, z + 0.02); return c;
     });
     // ばち
     const wood = std('#f0cf98', 0.5); this.sticks = [0, 1].map(() => { const m = new THREE.Mesh(rod, wood); m.scale.set(0.03, 1, 0.03); this.drum.body.add(m); this.drum.movers.push(m); return m; });
@@ -80,11 +83,11 @@ export class SheepBand {
     // ギター: 右手でかき鳴らし、左手は2拍ごとに押さえる場所を変える
     guitar.groove(beat, now, on, 1.2); const down = Math.cos(Math.PI * beat * 2), pos = [0.55, 0.72, 0.62, 0.86][((Math.floor(beat / 4) % 4) + 4) % 4], c = Math.cos(0.34), s = Math.sin(0.34);
     guitar.reach(guitar.arms[0], V(-0.1, 0.33 + 0.13 * down * on, 0.72)); guitar.reach(guitar.arms[1], V(-0.06 + pos * c, 0.3 + pos * s, 0.68));
-    // コーラス: そろって左右に揺れ、2拍ごとに口を開ける。空いた手も一緒に振る
+    // コーラス: そろって左右に揺れ、2拍ごとに口を開ける。スタンドに添えていないほうの手も一緒に振る
     this.chorus.forEach((c, i) => {
       c.groove(beat, now, on, 0); if (on) c.eyes.scale.y = frac(now / 4300 + i * 0.31) < 0.035 ? 0.12 : 1;
       const w = Math.sin((Math.PI * beat) / 2); c.body.rotation.z = 0.09 * w * on; c.mouth.scale.y = on ? 0.3 + 0.8 * lift(beat / 2 + 0.5) : 0.8;
-      c.reach(c.arms[0], V(-0.17, 0.6, 0.6)); c.reach(c.arms[1], V(0.56 - 0.1 * w * on, 0.86 + 0.12 * lift(beat / 2) * on, 0.34));
+      c.reach(c.arms[0], c.grip.clone().setY(c.grip.y - c.body.position.y).applyAxisAngle(V(0, 0, 1), -c.body.rotation.z)); c.reach(c.arms[1], V(0.56 - 0.1 * w * on, 0.86 + 0.12 * lift(beat / 2) * on, 0.34));
     });
     // ドラム: 片手はシンバルを毎拍、もう片手は太鼓を2拍に1回。16拍ごとの最後の4拍は両手で太鼓を回す
     drum.groove(beat, now, on, 2.4); const roll = ((beat % 16) + 16) % 16 >= 12, n = Math.floor(beat * 2), h = this.hits;
