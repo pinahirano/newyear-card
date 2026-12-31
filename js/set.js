@@ -27,7 +27,7 @@ export const STAIRS = { x: 5.45, w: 11, n: 10, front: 0.9 };
 /** ヒューマノイドの、1回転で進む距離とミリ秒、空中2回転で進む距離とミリ秒と上がる高さ、体の大きさ、手前の通り道の奥行き */
 export const PASS = { STRIDE: 2.8, SPIN: 1000, LEAP: 2.84, LEAP_MS: 1700, RISE: 2.25, SIZE: 1.42, LANE: 2.4 };
 /** 4足歩行ロボットの大きさと、手前の通り道の奥行き */
-export const WALK = { SIZE: 1.45, LANE: 1.6 };
+export const WALK = { SIZE: 1.25, LANE: 1.55 };
 /** 2体がせり上がる場所（奥の段の奥行き）、せり上がる時間と深さ、前へ出て止まる奥行き */
 export const LIFT = { z: -8.3, ms: 1300, deep: 2.95, front: -5.55 };
 const WIDER = 1.28;
@@ -46,7 +46,7 @@ export function solveSet(asp) {
     // ロボットの通り道。half: 画面の外までの横の距離 / dip: 足元が入るようにカメラを下げる量 / up: せり上がる横の位置 / lane: 4足歩行ロボットが階段を下りる横の位置
     // run（時刻の表）は、parade.js がここへ書き足す
     // wider: 縦画面で、階段を下りる間に何倍の広さまで引くか
-    wider: narrow ? WIDER : 1, half: ((finalH * asp) / 2 / near) * (narrow ? WIDER : 1) + 1.7, dip: Math.max(0, finalY - (finalH / 2 - 0.5) / near), up: narrow ? { bot: 0.42, dog: -0.95 } : { bot: 1.3, dog: -1.4 }, lane: narrow ? 5.8 : 7.1,
+    wider: narrow ? WIDER : 1, half: ((finalH * asp) / 2 / near) * (narrow ? WIDER : 1) + 1.7, dip: Math.max(0, finalY - (finalH / 2 - 0.5) / near), up: narrow ? { bot: 0.42, dog: -0.9 } : { bot: 1.3, dog: -1.3 }, lane: narrow ? 5.8 : 7.1,
     // 羊の入場。edge: 奥行き z で、体が画面の外に隠れる横の位置 / enter: 手前の床が入るようにカメラを下げる量
     edge: (z) => { const D = (wideH * 1.12) / TAN2; return (wideH * 0.56 * asp * (D - (z - BOARD.z))) / D + 1.1; }, enter: Math.max(0, wideY - (wideH / 2 - 0.45) * (1 - (7.7 * TAN2) / wideH)),
     wide: { x: 0, y: wideY, h: wideH },
@@ -113,4 +113,16 @@ export function reducedVeil(v, tm) {
   if (!v.reduced) return 0;
   const dip = (t, c) => (t < 0 ? 0 : 1 - smooth(Math.abs(t - c), 60, 380));
   return Math.max(v.skipZoom ? 0 : dip(v.S, (tm.start.zoom + tm.start.zoomEnd) / 2), dip(v.G, tm.finale.pullBack / 2));
+}
+
+/** ドローンが現れる所。奥のステージの後ろの縁（画面上の位置）で、楽団に重ならない中央の範囲。edge より下は床に隠れて見えない */
+export function launchPad(pose, w, h, set) {
+  const a = project(pose, w, h, Math.max(-3.8, set.chorus + CHORUS.gap + 1), RISER.y, -13), b = project(pose, w, h, Math.min(3.8, set.kit - 1.4), RISER.y, -13);
+  return { x: (a.x + b.x) / 2, half: (b.x - a.x) / 2, edge: a.y, s: a.s };
+}
+/** バスドラの皮に書く名前。3D と簡易表示の両方で使う */
+export const DRUM_NAME = 'Pina';
+export function drumName(px = 256) {
+  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.translate(px / 2, px / 2); g.rotate(-0.1); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#0b6b34';
+  g.font = `italic 800 ${px * 0.36}px "Avenir Next", "Helvetica Neue", Arial, sans-serif`; const m = g.measureText(DRUM_NAME), k = Math.min(1, (px * 0.76) / m.width); g.scale(k, k); g.fillText(DRUM_NAME, -px * 0.01, px * 0.12); g.fillRect(-m.width * 0.42, px * 0.19, m.width * 0.84, px * 0.025); return c;
 }

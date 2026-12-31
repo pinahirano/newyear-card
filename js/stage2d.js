@@ -1,5 +1,5 @@
 // 3D描画を使えない環境向けの簡易描画。操作と演出の順序は本編と同じ。
-import { MARK, WALL, wallMarks, wallY, BOARD, CHORUS, LIFT, PASS, WALK, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
+import { MARK, WALL, wallMarks, wallY, launchPad, drumName, BOARD, CHORUS, LIFT, PASS, WALK, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
 import { HIP, foot, playing, walkAt } from './entrance.js';
 import { morphAt, robotAt } from './robot.js';
 import { dogAt } from './dog.js';
@@ -32,7 +32,7 @@ function android(g, q, { beat, bow, hands, side = 0, feet, prop }) {
 }
 
 export class Stage2D {
-  constructor(canvas, config, { reduced }) { this.c = canvas; this.g = canvas.getContext('2d'); this.tm = config.timingMs; this.style = config.style; this.reduced = reduced; this.board = new Board(config.style); this.board.setScale(0.7); this.mouth = { x: 0, y: 0 }; }
+  constructor(canvas, config, { reduced }) { this.c = canvas; this.g = canvas.getContext('2d'); this.tm = config.timingMs; this.style = config.style; this.reduced = reduced; this.board = new Board(config.style); this.board.setScale(0.7); }
   async prepare() {}
   lower() { return false; }
   raise() { return false; }
@@ -48,14 +48,16 @@ export class Stage2D {
     g.globalCompositeOperation = 'lighter'; for (const [i, c] of ['60,190,70', '150,190,30', '20,170,130', '50,160,60', '130,180,40'].entries()) { const x = w * (0.5 + 0.46 * Math.sin(i * 1.9 + time * 0.13)), y = hz * (0.45 + 0.35 * Math.cos(i * 2.3 + time * 0.1)), R = Math.max(w, h) * 0.34, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, `rgba(${c},${0.26 * on})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(0, 0, w, hz + 2); } g.globalCompositeOperation = 'source-over';
     const poly = (pts, c) => { g.beginPath(); for (const [x, y, z] of pts) { const q = P(x, y, z); g.lineTo(q.x, q.y); } g.closePath(); g.fillStyle = c; g.fill(); };
     { const o = satelliteAt(v.orbit, sets.narrow, w / h); if (o) { const W = o.size * h; this.satellite ??= satelliteCanvas(); g.save(); g.globalAlpha = o.alpha; g.translate(o.x * w, o.y * h); g.rotate(-o.turn); g.drawImage(this.satellite, -W / 2, -W / 4, W, W / 2); g.restore(); } }
+    const open = G < 0 ? 0 : smooth(G, fi.gate - 250, fi.gate + 500) * lerp(1, 0.1, smooth(G, fi.signature, fi.signature + 2500));
+    { const m = this.pad = launchPad(p, w, h, sets), R = 6 * m.s; if (open) { const q = g.createRadialGradient(m.x, m.edge, 0, m.x, m.edge, R); q.addColorStop(0, `rgba(200,255,170,${0.55 * open})`); q.addColorStop(1, 'rgba(120,255,120,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = q; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; } }
     for (const s of [-1, 1]) poly(WALL.line.map(([x, y]) => [x * s, wallY(y, sets.narrow), WALL.z]), rgb(8, 92, 44));
     // 壁のロゴと題字
     this.marks ??= wallMarks(false).map((o) => { const m = new Image(); m.src = new URL('../assets/' + o.src, import.meta.url).href; return m; });
     wallMarks(sets.narrow).forEach((o, i) => { const m = this.marks[i]; if (!m.naturalWidth) return; const q = P(o.x, o.y, WALL.z), W = o.w * q.s, H = W * o.tall; g.globalAlpha = MARK.alpha * on; g.drawImage(m, 0, 0, m.naturalWidth, m.naturalHeight * o.rows, q.x - W / 2, q.y - H / 2, W, H); g.globalAlpha = 1; });
     poly([[-22, RISER.y, -12], [22, RISER.y, -12], [22, RISER.y, RISER.z], [-22, RISER.y, RISER.z]], rgb(24, 110, 62)); poly([[-22, RISER.y, RISER.z], [22, RISER.y, RISER.z], [22, 0, RISER.z], [-22, 0, RISER.z]], rgb(10, 66, 36)); poly([[-40, 0, RISER.z], [40, 0, RISER.z], [40, 0, 9], [-40, 0, 9]], rgb(26, 120, 70));
     const sh = RISER.y / STAIRS.n, sd = (STAIRS.front - RISER.z) / STAIRS.n; for (const s of [-1, 1]) for (let i = STAIRS.n - 1; i >= 0; i--) { const z = STAIRS.front - i * sd, a = s * STAIRS.x, b = s * (STAIRS.x + STAIRS.w), y = sh * (i + 1); poly([[a, y, z], [b, y, z], [b, y - sh, z], [a, y - sh, z]], rgb(38, 128, 78)); poly([[a, y, z], [b, y, z], [b, y - 0.06, z], [a, y - 0.06, z]], rgb(214, 255, 176)); }
-    const open = G < 0 ? 0 : smooth(G, fi.gate - 250, fi.gate + 500), ring = (k, drop = false) => Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * Math.PI * 2, S_ = Math.sin(a); return [Math.cos(a) * RING.rx * k * (drop ? 1.14 : 1), drop ? 0 : RING.y + S_ * RING.rise * k, RING.z - S_ * RING.rz * k + (drop ? 0.55 : 0)]; });
-    const low = ring(1, true).slice(24), up = ring(1).slice(24).reverse(); poly([...low, ...up], '#020b06'); poly(ring(1), open ? `rgb(${lerp(130, 235, open) | 0},255,${lerp(110, 200, open) | 0})` : rgb(120, 225, 110)); poly(ring(RING.inner), rgb(14, 74, 42));
+    const glow = G < 0 ? 0 : 0.35 * smooth(G, fi.signature, fi.signature + 2500), ring = (k, drop = false) => Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * Math.PI * 2, S_ = Math.sin(a); return [Math.cos(a) * RING.rx * k * (drop ? 1.14 : 1), drop ? 0 : RING.y + S_ * RING.rise * k, RING.z - S_ * RING.rz * k + (drop ? 0.55 : 0)]; });
+    const low = ring(1, true).slice(24), up = ring(1).slice(24).reverse(); poly([...low, ...up], '#020b06'); poly(ring(1), glow ? `rgb(${lerp(130, 235, glow) | 0},255,${lerp(110, 200, glow) | 0})` : rgb(120, 225, 110)); poly(ring(RING.inner), rgb(14, 74, 42));
     // グランドピアノ。3D と同じ輪郭を使う
     { const f = 0.3, { x0, wide, back, top, open } = PIANO, T = f + top, ln = pianoOutline(), at = (y, o = ln) => o.map(([x, q]) => [x, y, back + q]), ink = '#07080a', beam = (a, b, y0, y1, z, c) => poly([[a, y0, z], [b, y0, z], [b, y1, z], [a, y1, z]], c);
       for (const [x, q] of [[2.5, 0.42], [0.36, wide - 0.16]]) { beam(x - 0.12, x + 0.12, T - 0.52, T - 0.38, back + q, ink); beam(x - 0.06, x + 0.06, f + 0.16, T - 0.5, back + q, ink); beam(x - 0.05, x + 0.05, f, f + 0.16, back + q, '#d9b04a'); }
@@ -92,7 +94,7 @@ export class Stage2D {
       for (const [d, z] of [[-0.58, -6.4], [0.57, -6.7], [0.02, -6.3]]) { poly([[-0.29, 1.15], [0.29, 1.15], [0.33, 0.85], [0.2, 0.1], [-0.2, 0.1], [-0.33, 0.85]].map(([a, b]) => [x + d + a, y + b, z]), '#8f4a1e'); poly([[-0.3, 1.14], [0.3, 1.14], [0.3, 1.24], [-0.3, 1.24]].map(([a, b]) => [x + d + a, y + b, z]), '#f2f0ea'); } }
     const dq = P(sets.kit, RISER.y + 0.8, -7.4); player('drum', dq, { bow: '#5ab8ff', shades: true, feet: [[-0.24, -0.5], [0.24, -0.5]], hands: [[-0.5, 0.62 + 0.18 * hop(dt)], [0.35, 0.5 + 0.3 * hop((dt + 1) / 2)]].map((o, i) => { const f = fillAt(calm ? 1e9 : S - tm.start.music); if (!f.power) return o; const X = { cymbal: -0.85, tomL: -0.3, tomR: 0.28, crash: 0.85 }, Y = { cymbal: 0.75, tomL: 0.5, tomR: 0.5, crash: 0.8 }, a = f.arms[i]; return [lerp(o[0], lerp(X[a.from], X[a.to], a.k), f.power), lerp(o[1], lerp(Y[a.from], Y[a.to], a.k) + a.up, f.power)]; }) });
     { const u = dq.s, disc = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(dq.x + x * u, dq.y - y * u, a * u, b * u, 0, 0, 7); g.fill(); }, bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(dq.x + x * u, dq.y - y * u, W * u, H * u); };
-      bar(-1.03, 0.9, 0.04, 1.65, '#9fb8a8'); bar(0.99, 0.95, 0.04, 1.7, '#9fb8a8'); disc(-1.01, 0.9, 0.36, 0.06, '#d9b44a'); disc(1.01, 0.96, 0.38, 0.06, '#d9b44a'); for (const [x, y, W, H] of [[-0.5, 0.54, 0.4, 0.24], [0.08, 0.54, 0.44, 0.26], [-1.1, 0.02, 0.5, 0.44], [0.64, 0.02, 0.44, 0.3]]) { bar(x, y, W, H, '#a9cbb8'); disc(x + W / 2, y, W / 2, 0.05, '#f2f0ea'); } disc(0, -0.25, 0.53, 0.53, '#7fa893'); disc(0, -0.25, 0.47, 0.47, '#f2f0ea'); }
+      bar(-1.03, 0.9, 0.04, 1.65, '#9fb8a8'); bar(0.99, 0.95, 0.04, 1.7, '#9fb8a8'); disc(-1.01, 0.9, 0.36, 0.06, '#d9b44a'); disc(1.01, 0.96, 0.38, 0.06, '#d9b44a'); for (const [x, y, W, H] of [[-0.5, 0.54, 0.4, 0.24], [0.08, 0.54, 0.44, 0.26], [-1.1, 0.02, 0.5, 0.44], [0.64, 0.02, 0.44, 0.3]]) { bar(x, y, W, H, '#a9cbb8'); disc(x + W / 2, y, W / 2, 0.05, '#f2f0ea'); } disc(0, -0.25, 0.53, 0.53, '#7fa893'); disc(0, -0.25, 0.47, 0.47, '#f2f0ea'); g.drawImage(this.name ??= drumName(), dq.x - 0.46 * u, dq.y - 0.21 * u + 0, 0.92 * u, 0.92 * u); }
     const dot = (q, r, i, n) => { const on = clamp(0.35 + 0.65 * lit * (0.5 + 0.5 * Math.sin(6.28 * (i / 6 - time * 0.75))) + flash * 0.5); g.globalAlpha = on; g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(q.x, q.y, Math.max(1.2, q.s * r), 0, 7); g.fill(); g.globalAlpha = 1; };
     // パネル
     const lift = boardLift(sets, v, tm), by = sets.board.y + lift;
@@ -120,6 +122,5 @@ export class Stage2D {
       disc(bot.head, 0.165, '#f1f5f3'); const c = Math.cos(bot.tilt), q = Math.sin(bot.tilt), eye = (z) => [bot.head[0] - c * 0.09, bot.head[1] + q * 0.09, z]; disc(eye(0), 0.09 + 0.02 * Math.abs(face), '#050a0c'); if (face > 0.3) for (const z of [-0.045, 0.045]) disc(eye(z), 0.024, '#7dffd8'); else disc(eye(0), 0.035, '#7dffd8');
     };
     if (rising) hide(); drawDog(); drawBot(); if (rising) g.restore();
-    this.mouth = P(0, 1.6, RING.z); if (open) { const m = this.mouth, R = 6 * m.s, q = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, R); q.addColorStop(0, `rgba(200,255,170,${0.55 * open})`); q.addColorStop(1, 'rgba(120,255,120,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = q; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
   }
 }

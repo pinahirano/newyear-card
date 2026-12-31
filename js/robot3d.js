@@ -40,7 +40,7 @@ export class Robot {
 export class Lift {
   constructor() {
     const G = this.group = new THREE.Group(); G.visible = false; this.glow = new THREE.MeshStandardMaterial({ color: '#eafff2', emissive: '#c8ffd8', emissiveIntensity: 2.2, transparent: true }); this.dark = new THREE.MeshBasicMaterial({ color: '#010503', transparent: true });
-    this.pads = [[0.68, 0.68], [0.56, 1.3]].map(([w, l]) => { const p = new THREE.Group(); G.add(p); put(p, new THREE.BoxGeometry(w * 2, 0.012, l * 2), this.dark); for (const s of [-1, 1]) { put(p, new THREE.BoxGeometry(w * 2 + 0.08, 0.03, 0.05), this.glow, 0, 0.01, s * l); put(p, new THREE.BoxGeometry(0.05, 0.03, l * 2), this.glow, s * w, 0.01, 0); } return p; });
+    this.pads = [[0.68, 0.68], [0.5, 1.14]].map(([w, l]) => { const p = new THREE.Group(); G.add(p); put(p, new THREE.BoxGeometry(w * 2, 0.012, l * 2), this.dark); for (const s of [-1, 1]) { put(p, new THREE.BoxGeometry(w * 2 + 0.08, 0.03, 0.05), this.glow, 0, 0.01, s * l); put(p, new THREE.BoxGeometry(0.05, 0.03, l * 2), this.glow, s * w, 0.01, 0); } return p; });
   }
   update(run, set) {
     const on = run >= 0 ? Math.min(1, run / 200) * Math.min(1, Math.max(0, (LIFT.ms + 900 - run) / 700)) : 0; this.group.visible = on > 0; if (!on) return;

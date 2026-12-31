@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { FOV, TAN2, BOARD, RISER, RING, STAIRS, KIT, CHORUS, CONGA, clamp, lerp, smooth, smoother, rng, MARK, WALL, wallMarks, wallY, solveSet, cameraPose, boardLift, project } from './set.js';
+import { FOV, TAN2, BOARD, RISER, RING, STAIRS, KIT, CHORUS, CONGA, clamp, lerp, smooth, smoother, rng, MARK, WALL, wallMarks, wallY, launchPad, drumName, solveSet, cameraPose, boardLift, project } from './set.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 import { SheepBand } from './sheep.js';
@@ -47,7 +47,7 @@ export class Stage3D {
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#010804');
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 200);
     this.u = { time: { value: 0 }, power: { value: 0 }, flash: { value: 0 }, px: { value: 1 }, chase: { value: 0 }, dim: { value: 1 } };
-    this.glow = glowTexture(); this.mouth = { x: 0, y: 0 };
+    this.glow = glowTexture(); 
     this.board = new Board(config.style);
     this.boardTex = new THREE.CanvasTexture(this.board.canvas); this.boardTex.colorSpace = THREE.SRGBColorSpace; this.boardTex.anisotropy = R.capabilities.getMaxAnisotropy();
     this.env(); this.lights(); this.backdrop();
@@ -145,7 +145,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     for (const s of [-1, 1]) { for (const y of [0.45, 0.85, 1.2]) { const m = add(new THREE.CylinderGeometry(0.025, 0.025, 13, 8), chrome, s * 12, RISER.y + y, -8.4); m.rotation.z = Math.PI / 2; } for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 8), chrome, s * (5.6 + i * 2.5), RISER.y + 0.6, -8.4); }
     G.add(this.bulbs(pts)); this.set.add(G); this.buildBand(add, { lacquer, chrome, std });
     // 輪の中から立ち上がる光（ドローンが飛び立つとき）
-    this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: '#c8ffb0', ...additive, opacity: 0 })); this.halo.scale.set(13, 9, 1); this.halo.position.set(0, 1.9, -1); this.set.add(this.halo);
+    this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: '#c8ffb0', ...additive, opacity: 0 })); this.halo.scale.set(13, 8, 1); this.halo.position.set(0, RISER.y + 0.2, -12.9); this.set.add(this.halo);
   }
 
   /** 楽器と、羊の楽団 */
@@ -161,6 +161,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     for (const [x, z] of [[5.5, -6.4], [6.1, -6.3], [6.65, -6.7]]) { const p = [[0.2, 0], [0.27, 0.35], [0.33, 0.75], [0.27, 1.12]].map(([r, h]) => new THREE.Vector2(r, h)); add(new THREE.LatheGeometry(p, 28), wood, x, y + 0.1, z); cyl(0.28, 0.28, 0.05, skin, x, y + 1.24, z); cyl(0.29, 0.29, 0.05, chrome, x, y + 1.17, z); }
     this.conga = pack(mark); mark = G.children.length;
     const X = KIT, Z = -6.7, bass = cyl(0.52, 0.52, 0.5, shell, X, y + 0.55, Z); bass.rotation.x = Math.PI / 2; const head = cyl(0.5, 0.5, 0.02, skin, X, y + 0.55, Z + 0.26); head.rotation.x = Math.PI / 2; const hoop = add(new THREE.TorusGeometry(0.52, 0.03, 10, 40), chrome, X, y + 0.55, Z + 0.26); hoop.rotation.z = 0;
+    { const t = new THREE.CanvasTexture(drumName()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; add(new THREE.CircleGeometry(0.48, 40), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.6, metalness: 0, depthWrite: false }), X, y + 0.55, Z + 0.275); }
     for (const [x, yy, z, r, h] of [[-0.3, 1.22, 0, 0.2, 0.22], [0.25, 1.22, 0, 0.22, 0.24], [-0.85, 0.62, 0.1, 0.25, 0.42], [0.85, 0.7, 0.1, 0.23, 0.18]]) { cyl(r, r, h, shell, X + x, y + yy, Z + z).rotation.x = 0.15; cyl(r, r, 0.02, skin, X + x, y + yy + h / 2 + 0.01, Z + z).rotation.x = 0.15; }
     for (const [x, h, r] of [[-1.05, 1.65, 0.34], [1.0, 1.72, 0.36], [-1.4, 1.1, 0.24]]) { const c = cyl(0.03, r, 0.05, brass, X + x, y + h, Z); c.rotation.z = x > 0 ? 0.18 : -0.18; cyl(0.016, 0.016, h, chrome, X + x, y + h / 2, Z); }
     this.kit = pack(mark); this.band = new SheepBand(G, this.kit, this.chorus, this.conga, { floor: f, drum: [X, y, Z] });
@@ -230,7 +231,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     this.faceMat.color.setScalar(lerp(0.4, 0.88, lit)); this.signMat.color?.setScalar(lerp(0.55, 1, lit));
     // 中央の輪が光り、ドローンが飛び立つ
     const open = G < 0 ? 0 : smooth(G, fi.gate - 250, fi.gate + 500) * lerp(1, 0.35, smooth(G, fi.signature, fi.signature + 2500));
-    this.ringMat.uniforms.open.value = open; this.halo.material.opacity = open * 0.6 * (G < 0 ? 1 : 1 - 0.75 * smooth(G, fi.signature, fi.signature + 2500));
+    this.ringMat.uniforms.open.value = G < 0 ? 0 : 0.35 * smooth(G, fi.signature, fi.signature + 2500); this.halo.material.opacity = open * 0.6 * (G < 0 ? 1 : 1 - 0.75 * smooth(G, fi.signature, fi.signature + 2500));
     this.rig.position.y = this.rigY + end * (this.sets.narrow ? this.sets.wide.h * 0.12 : 4);      // 最後は、ドローンの文字に重ならない高さへ上げる
     // スポットライト。順に灯り、ゆっくり首を振る
     this.beams.forEach((b, i) => { const on = S < 0 ? 0 : smooth(S - st.lights - Math.abs(i - 3.5) * 170, 0, 260); b.u.on.value = on * lerp(1, 0.6, end) * (1 + u.flash.value * 0.8); b.eye.material.opacity = on * 0.8; b.pivot.rotation.z = (i - 3.5) * -0.05 + (calm ? 0 : 0.2 * Math.sin(now * 0.00042 + i * 1.7)); b.pivot.rotation.x = 0.08 + (calm ? 0 : 0.06 * Math.sin(now * 0.0003 + i)); });
@@ -240,7 +241,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     if (this.smoke.visible) for (const s of this.smoke.children) { const d = s.userData; s.position.set(((d.x + now * 0.0003 * (0.5 + d.s) + 60) % 24) - 12, 0.7 + 0.2 * Math.sin(now * 0.0004 + d.s * 9), d.z); s.material.opacity = (0.05 + 0.1 * lit) * (1 - Math.pow(Math.abs(s.position.x) / 12, 3)); }
     if (this.board.draw(v.B)) this.boardTex.needsUpdate = true;
     if (this.mirrorSet.visible) for (const [a, b] of this.pairs) { b.position.copy(a.position); b.rotation.copy(a.rotation); b.scale.copy(a.scale); b.visible = a.visible; }
-    this.mouth = project(p, this.w, this.h, 0, 1.6, RING.z);
+    this.pad = launchPad(p, this.w, this.h, this.sets);
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
   }
 }

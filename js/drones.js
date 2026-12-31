@@ -152,7 +152,7 @@ export class Drones {
     if (wave > 0.05) { g.globalAlpha = clamp(alpha * wave * 0.8); g.drawImage(sprite('#ffffff'), x - s * 0.5, y - s * 0.5, s, s); }
   }
 
-  render(v, tm, mouth) {
+  render(v, tm, pad) {
     const { T, S, G, now } = v, { g, w, h, sets, reduced } = this, gt = tm.finale, scene = tm.scene.intro;
     const intro = sets.intro && S < 1300, show = G >= 0;
     if (!intro && !show && !this.dirty) return;
@@ -181,15 +181,16 @@ export class Drones {
           if (B.lit && into > 0) this.led({ ...d, x: B.x, y: B.y, col: B.col }, B.x, B.y, B.gap * 3.5, k * into, 0, 1);
           continue;
         }
-        // 中央の光の輪から離陸 → 空で格子の隊列 → 見出し ⇄ 名前
+        // 奥のステージの後ろから離陸 → 空で格子の隊列 → 見出し ⇄ 名前
         const age = G - gt.gate - d.a * Math.max(200, at - gt.gate - 2000); if (age <= 0) continue;
         const up = ease(clamp(age / 950)), e = ease(clamp((G - (at - 1020 + d.b * 260)) / 740)), sw = Math.sin(up * Math.PI);
         const m = ease(clamp((t - d.b * 0.25) / 0.75)), arc = Math.sin(m * Math.PI);
         const tx = lerp(A.x, B.x, m) + arc * (d.a - 0.5) * w * 0.1, ty = lerp(A.y, B.y, m) + arc * (d.c - 0.5) * h * 0.12;
-        const px = lerp(mouth.x, d.gx, up) + Math.sin(d.c * 6.28 + age * 0.004) * w * 0.035 * sw, py = lerp(mouth.y, d.gy, up) - sw * h * 0.05 * d.d;
+        const x0 = pad.x + clamp((d.gx - w / 2) / (w * 0.43) + (d.c - 0.5) * 0.3, -1, 1) * pad.half, y0 = pad.edge + h * 0.03;      // 横の並びのまま、まず上へ昇り、床の縁を越えてから広がる
+        const px = lerp(x0, d.gx, up * up) + Math.sin(d.c * 6.28 + age * 0.004) * w * 0.02 * sw, py = lerp(y0, d.gy, up) - sw * h * 0.05 * d.d;
         const gap = lerp(A.gap, B.gap, m), size = gap * 3.5, [jx, jy] = hover(d, Math.min(0.7, gap * 0.12) * (1 + (1 - e) * 1.5 + arc));
         const x = lerp(px, tx, e) + jx, y = lerp(py, ty, e) + Math.sin(e * Math.PI) * h * 0.03 * (d.c - 0.5) + jy;
-        const lit = lerp(1, lerp(A.lit, B.lit, m), e), al = smooth(age, 0, 220) * lerp(0.8, 1, e) * lit, s = lerp(Math.max(size * 0.85, 8), size, e), formed = e * (1 - arc);
+        const lit = lerp(1, lerp(A.lit, B.lit, m), e), al = (e > 0 ? 1 : smooth(pad.edge - y, 0, 14)) * lerp(0.8, 1, e) * lit, s = lerp(Math.max(size * 0.85, 8), size, e), formed = e * (1 - arc);
         if (al < 0.01) continue;
         if (A.col === B.col) { this.led({ a: d.a, x: lerp(A.x, B.x, m), y: lerp(A.y, B.y, m), col: A.col }, x, y, s, al, now, formed); continue; }
         if (m < 1) this.led({ a: d.a, x: A.x, y: A.y, col: A.col }, x, y, s, al * (1 - m), now, formed);

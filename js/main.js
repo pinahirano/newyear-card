@@ -241,7 +241,7 @@ function placeDrum() {
   s.left = o.x + 'px'; s.top = o.y + 'px'; s.width = s.height = d + 'px';
 }
 function paint() {
-  const v = view(); if (opening.draw(v, tm)) stage.render(v); confetti.draw(clock.now); drones.render(v, tm, stage.mouth); paintDate(); placeDrum();
+  const v = view(); if (opening.draw(v, tm)) stage.render(v); confetti.draw(clock.now); drones.render(v, tm, stage.pad); paintDate(); placeDrum();
   const { T, G } = v, g = tm.finale;
   ui.veil.style.opacity = Math.max(clock.t0 < 0 ? 1 : 1 - smooth(T, 0, 600), reducedVeil(v, tm));
   // ドローンで描けない環境では、その場面の文字をふつうに出す

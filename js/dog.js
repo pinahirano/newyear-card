@@ -19,7 +19,7 @@ const out = (b, f, r) => [b.x + b.fx * f - b.fz * r, b.z + b.fz * f + b.fx * r];
 export function dogPlan(set, meet) {
   const x0 = set.up.dog, X = set.lane, r = 0.95, q = 0.8, zb = LIFT.front, zf = WALK.LANE, raw = [[x0, LIFT.z], ...arc(x0 - r, zb - r, r, 0, 0.5), ...arc(-X + r, zb + r, r, 1.5, 1), ...arc(-X + q, zf - q, q, 1, 0.5), [set.half + 0.6, zf]];
   let k = 1, tr; for (let i = 0; i < 8; i++) { tr = trail(raw, (x, z) => (z > STAIRS.front + 0.1 ? RUN : (z > RISER.z ? 1.75 : z < zb - 0.3 ? 1.6 : 1.7) * k), { soft: 16 }); const c = tr.when(([x, z]) => z > STAIRS.front && x >= 0), f = tr.when(([, z]) => z > STAIRS.front - 0.4); k = clamp(k * (f / Math.max(1, f + meet - LIFT.ms - c)), 0.6, 1.6); }
-  const steps = footfalls(tr, { cycle: (z) => lerp(1.4, 2.5, dash(z)), lags: LEGS.map((l) => (z) => lerp(l.at, l.run === 0 && l.at > 0.5 ? 1 : l.run, dash(z))), duty: (z) => lerp(0.58, 0.4, dash(z)) });
+  const steps = footfalls(tr, { cycle: (z) => lerp(1.21, 2.17, dash(z)), lags: LEGS.map((l) => (z) => lerp(l.at, l.run === 0 && l.at > 0.5 ? 1 : l.run, dash(z))), duty: (z) => lerp(0.58, 0.4, dash(z)) });
   const a = tr.when(([x, z]) => z > zb - 0.02 && x < x0 - r - 0.1), b = tr.when(([x, z]) => z > zb + 0.6 && x < -1);
   return { tr, steps, ms: LIFT.ms + tr.ms, wave: LIFT.ms + Math.min((a + b) / 2, a + 950), down: LIFT.ms + tr.when(([x, z]) => x < -1 && z > -2.6), cross: LIFT.ms + tr.when(([x, z]) => z > STAIRS.front && x >= 0) };
 }
