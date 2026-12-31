@@ -145,9 +145,10 @@
   },
   "audio": {
     "enabled": true,
-    "startOn": "finale",
+    "startOn": "board",
     "volume": 0.4,
     "duck": 0.4,
+    "duckEffects": 0.25,
     "loop": true,
     "fadeInMs": 150,
     "fadeOutMs": 450,

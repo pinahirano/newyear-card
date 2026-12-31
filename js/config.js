@@ -60,7 +60,7 @@ export function validateConfig(c) {
   need(typeof a.enabled === 'boolean', 'audio.enabled は true / false です');
   need(typeof a.loop === 'boolean', 'audio.loop は true / false です');
   need(START_ON.includes(a.startOn), `audio.startOn は ${START_ON.join(' / ')} のいずれかです`);
-  for (const k of ['duck', 'flapVolume']) need(isNum(a[k]) && a[k] >= 0 && a[k] <= 1, `audio.${k} は 0〜1 です`);
+  for (const k of ['duck', 'duckEffects', 'flapVolume']) need(isNum(a[k]) && a[k] >= 0 && a[k] <= 1, `audio.${k} は 0〜1 です`);
   need(isNum(a.volume) && a.volume >= 0 && a.volume <= 1, 'audio.volume は 0〜1 です');
   for (const k of ['fadeInMs', 'fadeOutMs']) need(isNum(a[k]) && a[k] >= 0, `audio.${k} は 0 以上の数値です`);
   if (need(Array.isArray(a.tracks), 'audio.tracks は配列です')) {

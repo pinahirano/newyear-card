@@ -118,9 +118,22 @@ export class CardAudio {
   get level() { return (this.track?.volume ?? this.s.volume) * (this.ducked ? this.s.duck : 1); }
 
   /** めくれている間は BGM を下げる */
-  duck(on) {
-    this.ducked = on; if (!this.bgm) return;
-    const t = this.ctx.currentTime, p = this.bgm.gain; p.cancelScheduledValues(t); p.setTargetAtTime(this.level, t, on ? 0.08 : 0.35);
+  duck(on) { this.ducked = on; this.balance(); }
+
+  /** 効果音が鳴っている間は BGM をさらに下げ、聞こえなくなった時刻（until）から元へ戻す */
+  balance() {
+    if (!this.bgm) return;
+    const t = this.ctx.currentTime, p = this.bgm.gain, until = this.effectsEnd(), low = until > t ? this.quietLevel : this.level, now = p.value;
+    p.cancelScheduledValues(t); p.setValueAtTime(now, t); p.setTargetAtTime(low, t, low < now ? 0.06 : 0.35);
+    if (until > t) p.setTargetAtTime(this.level, until, 0.35);
+  }
+  effectsEnd() { let e = 0; for (const n of this.live) if (n.until) e = Math.max(e, n.until); return e; }
+  get quietLevel() { return Math.min(this.level, (this.track?.volume ?? this.s.volume) * this.s.duckEffects); }
+  /** 余韻を除いた、はっきり聞こえる長さ（秒） */
+  heard(buf) {
+    this.lengths ??= new WeakMap(); if (this.lengths.has(buf)) return this.lengths.get(buf);
+    const d = buf.getChannelData(0); let i = d.length - 1; while (i > 0 && Math.abs(d[i]) < 0.06) i--;
+    this.lengths.set(buf, i / buf.sampleRate); return i / buf.sampleRate;
   }
 
   /** 板が1枚倒れるときの短い音。3種類を作って使い回す。 */
@@ -141,10 +154,12 @@ export class CardAudio {
     this.play(buf, this.s.flapVolume, 0, 'flaps');
   }
   play(buf, volume, skip, name) {
-    const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = buf; g.gain.value = volume; src.connect(g).connect(this.master); src.start(0, skip); this.keep({ src, g, name });
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = buf; g.gain.value = volume; src.connect(g).connect(this.master); src.start(0, skip);
+    // めくれる音の間は duck() で下げるので、ここでは数えない
+    this.keep({ src, g, name, until: name === 'flaps' ? 0 : this.ctx.currentTime + this.heard(buf) - skip }); this.balance();
   }
   /** 名前を指定して効果音を止める */
-  cut(...names) { this.cutAt = performance.now(); for (const n of this.live) if (names.includes(n.name)) this.fade(n, 40); }
+  cut(...names) { this.cutAt = performance.now(); for (const n of this.live) if (names.includes(n.name)) { n.until = 0; this.fade(n, 40); } this.balance(); }
 
   async startMusic() {
     if (!this.track || !this.ctx || this.musicWanted) return;
@@ -161,7 +176,7 @@ export class CardAudio {
       if (s.loop) { src.loop = true; src.loopStart = from; src.loopEnd = track.loopSec > 0 ? Math.min(from + track.loopSec, buf.duration) : buf.duration; }
       const t = this.ctx.currentTime;
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(this.level, t + s.fadeInMs / 1000);
+      const until = this.effectsEnd(), up = t + s.fadeInMs / 1000; g.gain.linearRampToValueAtTime(until > up ? this.quietLevel : this.level, up); if (until > up) g.gain.setTargetAtTime(this.level, until, 0.35);
       this.bgm = g; this.musicAt = t - from; this.loopLen = (src.loopEnd || buf.duration) - from;
       src.connect(g).connect(this.master);
       src.start(0, from);
