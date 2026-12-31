@@ -79,7 +79,7 @@ export default {
       "recipientPlaceholder": "例：山田 花子 様（空欄でも送れます）",
       "senderLabel": "贈り主のお名前",
       "senderPlaceholder": "👉 お名前を入力してください",
-      "editorHeading": "あなたのカード",
+      "editorHeading": "カスタマイズ developed by Pina Hirano",
       "titleLabel": "見出し",
       "messageLabel": "最後の画面のメッセージ",
       "musicLabel": "音楽",

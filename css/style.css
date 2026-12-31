@@ -71,7 +71,7 @@ button{cursor:pointer;background:none;border:0;touch-action:manipulation}
 /* 編集 */
 #editor{position:fixed;z-index:20;left:0;right:0;top:0;height:var(--vvh,100%);overflow-y:auto;background:#04110aee;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);overscroll-behavior:contain}
 #edForm{width:min(100%,560px);margin:auto;padding:calc(24px + var(--st)) 20px calc(28px + var(--sb));display:flex;flex-direction:column;gap:16px}
-#edHeading{font-family:var(--display);color:var(--gold);font-size:28px;line-height:1.3;outline:0}
+#edHeading{font-family:var(--display);color:var(--gold);font-size:25px;line-height:1.3;outline:0}
 .field{display:grid;grid-template-columns:1fr auto;gap:4px 12px}
 .field label{font-weight:700}
 .field .count{font-size:14px;color:#b8c6dd;font-variant-numeric:tabular-nums;align-self:end}

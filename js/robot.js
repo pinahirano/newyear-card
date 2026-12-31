@@ -59,5 +59,5 @@ export function robotPose(t, turns) {
 export function robotAt(run, set) {
   const { lead, ms, turns } = set.run, t = run - lead; return !(run >= 0) || t < 0 || t > ms - lead * 2 ? null : robotPose(t, turns);
 }
-/** 羊がヒューマノイドの姿になる度合い 0〜1。通り過ぎた直後の2秒だけ 1 になる */
-export function morphAt(run, set) { const t = run - (set.run.ms - set.run.lead); return !(run >= 0) || t < 0 ? 0 : smooth(t, 0, 180) * (1 - smooth(t, 2180, 2360)); }
+/** 羊がヒューマノイドの姿になる度合い 0〜1。通り過ぎた直後の3秒だけ 1 になる */
+export function morphAt(run, set) { const t = run - (set.run.ms - set.run.lead); return !(run >= 0) || t < 0 ? 0 : smooth(t, 0, 180) * (1 - smooth(t, 3180, 3360)); }

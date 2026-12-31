@@ -27,7 +27,7 @@ class Sheep {
     this.group = new THREE.Group(); this.group.position.set(...at); this.group.rotation.y = turn; this.group.scale.setScalar(scale);
     this.at = V(...at); this.turn = turn; this.k = scale; this.look = look; this.movers = [this.group]; this.foot = foot; this.ready = 1;
     const B = this.body = this.node(this.group), H = this.head = this.node(B); H.position.set(0, 1.06, 0.14);
-    // 羊の姿（毛と顔）と、2秒だけ現れるヒューマノイドの姿。骨組みと楽器は共通
+    // 羊の姿（毛と顔）と、3秒だけ現れるヒューマノイドの姿。骨組みと楽器は共通
     const F = this.node(B), K = this.node(H), T = this.tie = this.node(B); this.fur = [F, K]; this.metal = [this.node(B), this.node(H)]; buildTorso(this.metal[0]); buildHead(this.metal[1]); this.metal[0].position.z = 0.1; for (const m of this.metal) m.rotation.y = Math.PI / 2; this.morph(0);
     const put = (parent, geo, mat, p, s, r = [0, 0, 0]) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.scale.set(...s); m.rotation.set(...r); parent.add(m); return m; };
     const coat = fleece(38, 0.36, 0.42, 0.31, 0.16); coat.position.y = 0.42; F.add(coat);
