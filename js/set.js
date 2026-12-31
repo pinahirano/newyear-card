@@ -25,11 +25,12 @@ export const CONGA = 6.08;
 export const STAIRS = { x: 5.45, w: 11, n: 10, front: 0.9 };
 
 /** ヒューマノイドの、1回転で進む距離とミリ秒、空中2回転で進む距離とミリ秒と上がる高さ、体の大きさ、手前の通り道の奥行き */
-export const PASS = { STRIDE: 3.4, SPIN: 1000, LEAP: 2.84, LEAP_MS: 1700, RISE: 2.7, SIZE: 1.12, LANE: 2.2 };
+export const PASS = { STRIDE: 2.8, SPIN: 1000, LEAP: 2.84, LEAP_MS: 1700, RISE: 2.25, SIZE: 1.42, LANE: 2.4 };
 /** 4足歩行ロボットの大きさと、手前の通り道の奥行き */
-export const WALK = { SIZE: 1.15, LANE: 1.45 };
+export const WALK = { SIZE: 1.45, LANE: 1.6 };
 /** 2体がせり上がる場所（奥の段の奥行き）、せり上がる時間と深さ、前へ出て止まる奥行き */
-export const LIFT = { z: -8.3, ms: 1300, deep: 2.7, front: -5.55 };
+export const LIFT = { z: -8.3, ms: 1300, deep: 2.95, front: -5.55 };
+const WIDER = 1.28;
 /** 画面の縦横比に合わせた、パネルの置き場所と3つの構図。h はパネルの面で画面に入る高さ。 */
 export function solveSet(asp) {
   const narrow = asp < 1, board = { x: 0, y: narrow ? 8.4 : 7.0 };
@@ -45,7 +46,7 @@ export function solveSet(asp) {
     // ロボットの通り道。half: 画面の外までの横の距離 / dip: 足元が入るようにカメラを下げる量 / up: せり上がる横の位置 / lane: 4足歩行ロボットが階段を下りる横の位置
     // run（時刻の表）は、parade.js がここへ書き足す
     // wider: 縦画面で、階段を下りる間に何倍の広さまで引くか
-    wider: narrow ? 1.22 : 1, half: ((finalH * asp) / 2 / near) * (narrow ? 1.22 : 1) + 1.5, dip: Math.max(0, finalY - (finalH / 2 - 0.5) / near), up: narrow ? { bot: 0.35, dog: -0.85 } : { bot: 1.1, dog: -1.2 }, lane: narrow ? 5.8 : 7.1,
+    wider: narrow ? WIDER : 1, half: ((finalH * asp) / 2 / near) * (narrow ? WIDER : 1) + 1.7, dip: Math.max(0, finalY - (finalH / 2 - 0.5) / near), up: narrow ? { bot: 0.42, dog: -0.95 } : { bot: 1.3, dog: -1.4 }, lane: narrow ? 5.8 : 7.1,
     // 羊の入場。edge: 奥行き z で、体が画面の外に隠れる横の位置 / enter: 手前の床が入るようにカメラを下げる量
     edge: (z) => { const D = (wideH * 1.12) / TAN2; return (wideH * 0.56 * asp * (D - (z - BOARD.z))) / D + 1.1; }, enter: Math.max(0, wideY - (wideH / 2 - 0.45) * (1 - (7.7 * TAN2) / wideH)),
     wide: { x: 0, y: wideY, h: wideH },

@@ -2,7 +2,7 @@
 import { clamp, smooth } from './set.js';
 const COLORS = ['#ffd766', '#fff1b8', '#e9edf7', '#c9d2e6', '#ffb93a', '#7dff9a'];
 export class Confetti {
-  constructor(canvas) { this.canvas = canvas; this.g = canvas.getContext('2d'); this.bits = []; this.max = 420; }
+  constructor(canvas) { this.canvas = canvas; this.g = canvas.getContext('2d'); this.bits = []; this.max = 640; }
   resize(w, h, dpr) { Object.assign(this, { w, h }); this.dpr = Math.min(dpr, 1.5); this.canvas.width = Math.round(w * this.dpr); this.canvas.height = Math.round(h * this.dpr); }
   clear() { this.bits = []; }
   /** 雪を n 粒降らせる。大きい粒ほど手前にあるように、速く落とす */

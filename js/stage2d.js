@@ -4,7 +4,7 @@ import { HIP, foot, playing, walkAt } from './entrance.js';
 import { morphAt, robotAt } from './robot.js';
 import { dogAt } from './dog.js';
 import { parade } from './parade.js';
-import { soloAt } from './solo.js';
+import { fillAt, soloAt } from './solo.js';
 import { satelliteAt, satelliteCanvas } from './satellite.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
@@ -90,7 +90,7 @@ export class Stage2D {
     // コンガ
     { const x = sets.conga, y = RISER.y; player('conga', P(x, y + 0.66, -7.32), { bow: '#e0312f', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.42, 0.5 + 0.18 * hop(bt)], [0.42, 0.5 + 0.18 * hop(bt + 0.5)]] });
       for (const [d, z] of [[-0.58, -6.4], [0.57, -6.7], [0.02, -6.3]]) { poly([[-0.29, 1.15], [0.29, 1.15], [0.33, 0.85], [0.2, 0.1], [-0.2, 0.1], [-0.33, 0.85]].map(([a, b]) => [x + d + a, y + b, z]), '#8f4a1e'); poly([[-0.3, 1.14], [0.3, 1.14], [0.3, 1.24], [-0.3, 1.24]].map(([a, b]) => [x + d + a, y + b, z]), '#f2f0ea'); } }
-    const dq = P(sets.kit, RISER.y + 0.8, -7.4); player('drum', dq, { bow: '#5ab8ff', shades: true, feet: [[-0.24, -0.5], [0.24, -0.5]], hands: [[-0.5, 0.62 + 0.18 * hop(dt)], [0.35, 0.5 + 0.3 * hop((dt + 1) / 2)]] });
+    const dq = P(sets.kit, RISER.y + 0.8, -7.4); player('drum', dq, { bow: '#5ab8ff', shades: true, feet: [[-0.24, -0.5], [0.24, -0.5]], hands: [[-0.5, 0.62 + 0.18 * hop(dt)], [0.35, 0.5 + 0.3 * hop((dt + 1) / 2)]].map((o, i) => { const f = fillAt(calm ? 1e9 : S - tm.start.music); if (!f.power) return o; const X = { cymbal: -0.85, tomL: -0.3, tomR: 0.28, crash: 0.85 }, Y = { cymbal: 0.75, tomL: 0.5, tomR: 0.5, crash: 0.8 }, a = f.arms[i]; return [lerp(o[0], lerp(X[a.from], X[a.to], a.k), f.power), lerp(o[1], lerp(Y[a.from], Y[a.to], a.k) + a.up, f.power)]; }) });
     { const u = dq.s, disc = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(dq.x + x * u, dq.y - y * u, a * u, b * u, 0, 0, 7); g.fill(); }, bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(dq.x + x * u, dq.y - y * u, W * u, H * u); };
       bar(-1.03, 0.9, 0.04, 1.65, '#9fb8a8'); bar(0.99, 0.95, 0.04, 1.7, '#9fb8a8'); disc(-1.01, 0.9, 0.36, 0.06, '#d9b44a'); disc(1.01, 0.96, 0.38, 0.06, '#d9b44a'); for (const [x, y, W, H] of [[-0.5, 0.54, 0.4, 0.24], [0.08, 0.54, 0.44, 0.26], [-1.1, 0.02, 0.5, 0.44], [0.64, 0.02, 0.44, 0.3]]) { bar(x, y, W, H, '#a9cbb8'); disc(x + W / 2, y, W / 2, 0.05, '#f2f0ea'); } disc(0, -0.25, 0.53, 0.53, '#7fa893'); disc(0, -0.25, 0.47, 0.47, '#f2f0ea'); }
     const dot = (q, r, i, n) => { const on = clamp(0.35 + 0.65 * lit * (0.5 + 0.5 * Math.sin(6.28 * (i / 6 - time * 0.75))) + flash * 0.5); g.globalAlpha = on; g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(q.x, q.y, Math.max(1.2, q.s * r), 0, 7); g.fill(); g.globalAlpha = 1; };

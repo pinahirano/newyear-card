@@ -1,7 +1,7 @@
 // 羊の楽団。ピアノ、ギター、ベース、ドラム、コンガ、コーラス3匹が、曲の拍（beat）に合わせて演奏する。
 import * as THREE from 'three';
 import { CHORUS, CONGA, guitarBody, lerp, smooth } from './set.js';
-import { soloAt } from './solo.js';
+import { fillAt, soloAt } from './solo.js';
 import { buildHead, buildTorso } from './robot3d.js';
 import { HIP, foot as stepOf, playing, walkAt } from './entrance.js';
 
@@ -112,10 +112,10 @@ export class SheepBand {
     const begun = playing(S, tm, calm), first = playing(S, tm, calm, 'drum'), all = [['piano', this.piano, 0], ['guitar', this.guitar, 0], ['bass', this.bass, 0], ['drum', this.drum, this.drum.group.parent.position.x], ['conga', this.conga, this.conga.group.parent.position.x], ...this.chorus.map((c, i) => ['chorus' + i, c, c.group.parent.position.x])];
     // 構えるのは、音楽の始まる直前
     for (const [who, s] of all) { s.play = calm ? 1 : smooth(S, tm.start.music - 420, tm.start.music); s.ready = who === 'guitar' || who === 'bass' ? 1 : s.play; }
-    this.perform(begun > 0 ? lerp(Math.floor(beat) + 0.5, beat, begun) : 0.5, now, calm, begun, solo * begun, first > 0 ? beat : 0.5, first);
+    this.perform(begun > 0 ? lerp(Math.floor(beat) + 0.5, beat, begun) : 0.5, now, calm, begun, solo * begun, first > 0 ? beat : 0.5, first, fillAt(calm ? 1e9 : S - tm.start.music));
     for (const [who, s, dx] of all) s.walk(walkAt(who, S, set, tm, calm), dx, who === 'guitar' || who === 'bass');
   }
-  perform(beat, now, calm, begun, solo, drumBeat, first) {
+  perform(beat, now, calm, begun, solo, drumBeat, first, fill) {
     const { piano, guitar, bass, drum } = this, on = calm ? 0 : begun; if (calm) beat = 0.5;
     // ピアノ: 両手が交互に鍵盤をたたき、少しずつ場所を移る
     piano.groove(beat, now, on, 0); [0, 1].forEach((i) => { const b = beat + i * 0.5, n = Math.floor(b), slide = ((n * (i ? 5 : 3)) % 4) * 0.07; piano.reach(piano.arms[i], piano.local(-0.08, this.keys + 0.16 * lift(b), i ? -2.98 + slide : -2.5 + slide)); });
@@ -138,6 +138,8 @@ export class SheepBand {
     // ドラム: 片手はシンバルを毎拍、もう片手は太鼓を2拍に1回。16拍ごとの最後の4拍は両手で太鼓を回す
     if (!calm) beat = drumBeat; drum.groove(beat, now, calm ? 0 : first, 2.4); const roll = ((beat % 16) + 16) % 16 >= 12, n = Math.floor(beat * 2), h = this.hits;
     const plan = roll ? [[n % 4 < 2 ? h.tomL : h.cymbal, lift(beat) * 0.22], [n % 4 < 2 ? h.tomR : h.crash, lift(beat + 0.5) * 0.22]] : [[h.cymbal, lift(beat) * 0.24], [h.tomR, lift((beat + 1) / 2) * 0.42]];
-    plan.forEach(([to, up], i) => { const tip = to.clone(); tip.y += calm ? 0.2 : up; const arm = drum.arms[i], back = arm.from.clone().sub(tip).normalize().multiplyScalar(0.36), hand = tip.clone().add(back); hand.y -= up * 0.25; drum.reach(arm, hand); const st = this.sticks[i]; tmp.copy(hand).sub(tip); st.position.copy(arm.end.position); st.scale.y = tmp.length() + 0.02; st.quaternion.setFromUnitVectors(UP, tmp.normalize()); });
+    // 出だしの1秒は、体ごと大きく叩く
+    drum.body.rotation.x = fill.power * (0.2 * fill.hit - 0.16); drum.body.position.y += 0.09 * fill.power * (1 - fill.hit); drum.head.rotation.x += fill.power * (0.34 * fill.hit - 0.2);
+    plan.forEach(([to, up], i) => { const tip = to.clone(); tip.y += calm ? 0.2 : up; if (fill.power) { const a = fill.arms[i], b = h[a.from].clone().lerp(h[a.to], a.k); b.y += a.up; tip.lerp(b, fill.power); } const arm = drum.arms[i], back = arm.from.clone().sub(tip).normalize().multiplyScalar(0.36), hand = tip.clone().add(back); hand.y -= up * 0.25; drum.reach(arm, hand); const st = this.sticks[i]; tmp.copy(hand).sub(tip); st.position.copy(arm.end.position); st.scale.y = tmp.length() + 0.02; st.quaternion.setFromUnitVectors(UP, tmp.normalize()); });
   }
 }

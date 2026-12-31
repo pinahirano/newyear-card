@@ -5,7 +5,7 @@ import { TREAD, arc, footfalls, place, slope as ground, trail } from './gait.js'
 
 /** 腕の骨1本の長さ */
 export const ARM = 0.35;
-const TAU = Math.PI * 2, FOOT = 0.7, HAND = [Math.PI - 0.55, Math.PI + 0.6], LEG = 0.92, REACH = 1.28, PALM = 1.7, TORSO = 0.62, JUMP = 0.34, { STRIDE, SPIN, LEAP, LEAP_MS, SIZE } = PASS;
+const TAU = Math.PI * 2, FOOT = 0.7, HAND = [Math.PI - 0.55, Math.PI + 0.6], LEG = 0.92, REACH = 1.28, PALM = PASS.STRIDE / 2, TORSO = 0.62, JUMP = 0.34, { STRIDE, SPIN, LEAP, LEAP_MS, SIZE } = PASS;
 const at = (o, a, r) => [o[0] + Math.sin(a) * r, o[1] + Math.cos(a) * r], mix = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
 
 /** 関節1つの手足。根元 a から先 b へ、長さ l の骨2本で届かせる。side は曲がる向き。伸び切る手前でゆるやかに止め、肘と膝が急に動かないようにする */
@@ -83,8 +83,8 @@ function walking({ tr, steps }, t) {
 
 /** 動きの予定表。set（配置）ごとに1回作る */
 export function botPlan(set) {
-  const x0 = set.up.bot, x1 = x0 + STRIDE * SIZE, xEnd = (LEAP / 2 + STRIDE) * SIZE, xs = xEnd + 0.45, r = 0.8, top = LIFT.front, floor = PASS.LANE;
-  const steps = (tr, shift) => footfalls(tr, { cycle: (z) => (onStairs(z) ? TREAD * 2 : 1.7), lags: [() => 0, () => 0.5], duty: (z) => (onStairs(z) ? 0.52 : 0.56), shift, stop: true });
+  const x0 = set.up.bot, x1 = x0 + STRIDE * SIZE, xEnd = (LEAP / 2 + STRIDE) * SIZE, xs = xEnd + 0.3, r = 0.8, top = LIFT.front, floor = PASS.LANE;
+  const steps = (tr, shift) => footfalls(tr, { cycle: (z) => (onStairs(z) ? TREAD * 2 : 2.1), lags: [() => 0, () => 0.5], duty: (z) => (onStairs(z) ? 0.52 : 0.56), shift, stop: true });
   const a = trail([[x0, LIFT.z], [x0, top]], () => 2.4, { stop: true, soft: 6 }), curve = Array.from({ length: 21 }, (_, i) => [lerp(xs, xEnd, smoother(i / 20)), lerp(0.7, floor, i / 20)]);
   const b = trail([[x1, top], ...arc(xs - r, top + r, r, 1.5, 2), ...curve], (x, z) => (z > STAIR[0] + 0.3 && z < STAIR[1] ? 1.9 : 2.2), { stop: true });
   // 階段では、足が踏み板の真ん中に来るように周期をそろえる
