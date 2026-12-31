@@ -38,7 +38,7 @@ const cues = [
   ['S', () => tm.start.reveal, () => audio.cue('board')],      // 題字が抜けてスタジオが現れる瞬間
   ['G', () => 0, () => { audio.duck(false); }],
   ['G', () => tm.finale.music, () => audio.cue('finale')],      // ドローンが見出しを描き終えてから
-  ['G', () => tm.finale.signature, () => { ui.signatureText.hidden = false; if (!reduced) confetti.add(clock.now, 160, true); nextBits = clock.now + 1500; }],
+  ['G', () => tm.finale.signature, () => { ui.signatureText.hidden = false; burst(160); nextBits = clock.now + 1500; }],
   ['G', () => tm.finale.greeting, () => { document.body.dataset.greet = ''; }],
   ['G', panelAt, () => { if (showPanel()) { ui.panel.hidden = false; ui.panel.inert = true; } }],
   ['G', readyAt, () => { ui.panel.inert = false; }],
@@ -77,9 +77,11 @@ function advance(s) {
   rank = { item, s, f: s + fix, e: s + fix + holdOf(item), told: false };
   const ticks = stage.board.start(item, fix, { quiet: reduced }); audio.duck(true); audio.flaps(ticks); if (item.rank === 1 && !reduced) audio.effect('drumroll');
 }
+/** 紙吹雪を、発射音と一緒に左右から打ち上げる */
+function burst(n) { if (reduced) return; confetti.add(clock.now, n, true); audio.effect('pop'); }
 function settle() {
   const { item } = rank; rank.told = true; audio.cut('flaps', 'drumroll'); audio.effect(item.rank === 1 ? 'first' : 'fix'); audio.duck(false);
-  if (item.rank === 1 && !reduced) confetti.add(clock.now, 260, true);
+  if (item.rank === 1) burst(260);
   ui.live.textContent = fill(copy().rankRead, item).replace(/\n/g, '').replace(/。(?=。)/g, '');
 }
 function finish(s) { clock.g0 = s; audio.cut('flaps', 'drumroll'); if (!rank && list.length) { at = list.length - 1; rank = { item: list[at], s: s - 1e6, f: s - 1e5, e: s, told: true }; stage.board.show(list); } }

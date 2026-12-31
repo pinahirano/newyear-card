@@ -9,7 +9,7 @@ export default {
     "title": "Happy New Year",
     "message": "今年もよろしくお願いします",
     "musicId": "hata",
-    "newsTitle": "2026年 十大ニュース",
+    "newsTitle": "2026年 メッセージ",
     "news": [
       {
         "rank": 10,
@@ -75,7 +75,7 @@ export default {
       "audioOn": "音楽を再生する",
       "audioOff": "音楽を消す",
       "audioUnavailable": "音声を再生できないため、映像のみで続けます。",
-      "createPrompt": "🎍 あなたの十大ニュースを送ろう",
+      "createPrompt": "🎍 あなたのメッセージを送ろう",
       "recipientLabel": "受取人のお名前",
       "recipientPlaceholder": "例：山田 花子 様（空欄でも送れます）",
       "senderLabel": "贈り主のお名前",
@@ -83,7 +83,7 @@ export default {
       "createButton": "👉 作る",
       "editorHeading": "あなたのカード",
       "titleLabel": "見出し",
-      "messageLabel": "メッセージ",
+      "messageLabel": "最後の画面のメッセージ",
       "musicLabel": "音楽",
       "preview": "プレビュー",
       "back": "戻る",
@@ -104,9 +104,9 @@ export default {
       "skipButton": "最後へ ▶▶",
       "rankName": "第{rank}位",
       "rankRead": "第{rank}位、{headline}。{date}。",
-      "newsHeading": "十大ニュース",
+      "newsHeading": "メッセージ",
       "newsProgress": "10件中{count}件 入力済み",
-      "newsHeadlineLabel": "ニュースの見出し",
+      "newsHeadlineLabel": "メッセージ",
       "newsDateLabel": "時期（任意）",
       "newsHeadlinePlaceholder": "15文字まで（半角は2文字で1文字分）",
       "newsDatePlaceholder": "例：7月28日（行に重ねると出ます）",
@@ -121,7 +121,7 @@ export default {
       "pasteFrom1": "第1位が先頭",
       "pasteApply": "割り当てる",
       "pasteDone": "{count}件を割り当てました。",
-      "newsMissing": "第{rank}位の見出しを入力してください。",
+      "newsMissing": "第{rank}位のメッセージを入力してください。",
       "draftFound": "入力の途中のカードがあります。",
       "draftResume": "続きから",
       "draftNew": "新しく作る",
@@ -129,7 +129,7 @@ export default {
       "draftClearAsk": "入力した内容をすべて消しますか？",
       "exportButton": "内容をファイルに書き出す",
       "logOff": "保存先が未設定のため、まだ共有できません。",
-      "newsTitleLabel": "十大ニュースのタイトル",
+      "newsTitleLabel": "メッセージのタイトル",
       "newsFirst": "2027年もよろしくお願いします！",
       "introLineLabel": "最初の画面の言葉",
       "tooLongCells": "{field}は{max}文字以内にしてください（半角は2文字で1文字分）。"
@@ -195,6 +195,10 @@ export default {
       "first": {
         "src": "./audio/first.m4a",
         "volume": 0.65
+      },
+      "pop": {
+        "src": "./audio/pop.m4a",
+        "volume": 0.9
       }
     }
   },
