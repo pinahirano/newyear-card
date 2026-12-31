@@ -16,7 +16,6 @@ export const TEXT_KEYS = ['recipient', 'sender', 'introLine', 'title', 'message'
 /** 十大ニュース1件の項目名と、文字数の上限（limits）の名前 */
 export const NEWS_KEYS = { headline: 'newsHeadline', date: 'newsDate' };
 export const RANKS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
-export const emptyNews = () => RANKS.map((rank) => ({ rank, headline: '', date: '' }));
 
 /** 十大ニュースを検査して、余分な項目を除いた形で返す。full なら10件すべての見出しが必要。不正なら null。 */
 export function checkNews(news, limits, full) {
@@ -133,6 +132,15 @@ export async function loadConfig(url = './newyear.config.json') {
 }
 
 /* ---------- 文字 ---------- */
+
+/** 「%name%」を受取人の名前にする。空欄なら「みなさん」。後ろに「さん」などが続くときは、名前の側の敬称を外して重ならないようにする */
+export function withName(text, recipient) {
+  const to = String(recipient ?? '').trim();
+  return String(text).replace(/[%％][\s　]*(?:name|ｎａｍｅ)[\s　]*[%％](さん|さま|様|くん|君|ちゃん|殿|先生)?/gi, (m, title = '') => {
+    if (!to) return 'みなさん';
+    const name = to.replace(/(?<=[^\x00-\x7f])[\s　]+(?=[^\x00-\x7f])/g, ''); return (title ? name.replace(/[\s　]*(さん|さま|様|くん|君|ちゃん|殿|先生)$/, '') || name : name) + title;
+  });
+}
 
 /** テンプレートに一度だけ値を差し込む。入力値の中の {…} は再解釈しない。 */
 export function fill(template, values) {

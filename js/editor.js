@@ -20,7 +20,7 @@ export function errorText(key, value, config, copy) {
 }
 
 export class Editor {
-  constructor(config, { copy, locale, onPreview, onCheck, onClose }) {
+  constructor(config, { copy, locale, onPreview, onClose }) {
     Object.assign(this, { config, copy, locale, onPreview, onClose });
     this.root = $('editor');
     const s = config.sharing;
@@ -32,10 +32,10 @@ export class Editor {
       if (el.tagName === 'INPUT') guardIme(el);
     }
     $('edMusic').addEventListener('change', () => this.touched());
-    this.news = new NewsForm(config, { copy, onChange: () => this.touched(), onCheck: (item) => onCheck(item, this.snapshot()) });
+    this.news = new NewsForm(config, { copy, onChange: () => this.touched() });
     $('edResume').addEventListener('click', () => { const d = this.draft(); if (d) this.fillIn(d); $('edDraft').hidden = true; $('edHeading').focus(); });
     $('edFresh').addEventListener('click', () => { this.dropDraft(); $('edHeading').focus(); });
-    $('edClear').addEventListener('click', () => { if (!confirm(this.c.draftClearAsk)) return; this.dropDraft(); this.fillIn({ ...this.base, recipient: '', sender: '', introLine: this.config.card.introLine, title: this.config.card.title, message: this.config.card.message, newsTitle: this.config.card.newsTitle, news: this.news.empty() }); this.clearStatus(); });
+    $('edClear').addEventListener('click', () => { if (!confirm(this.c.draftClearAsk)) return; this.dropDraft(); this.fillIn({ ...this.base, recipient: '', sender: '', introLine: this.config.card.introLine, title: this.config.card.title, message: this.config.card.message, newsTitle: this.config.card.newsTitle, news: this.news.standard() }); this.clearStatus(); });
     $('edExport').addEventListener('click', () => this.export());
     $('edForm').addEventListener('submit', (e) => { e.preventDefault(); const c = this.collect(false); if (c) this.onPreview(c); });
     $('edBack').addEventListener('click', () => this.onClose());

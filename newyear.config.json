@@ -12,52 +12,52 @@
     "news": [
       {
         "rank": 10,
-        "headline": "",
+        "headline": "心よりお祈りいたします",
         "date": ""
       },
       {
         "rank": 9,
-        "headline": "",
+        "headline": "本年が幸多き年となりますよう",
         "date": ""
       },
       {
         "rank": 8,
-        "headline": "",
+        "headline": "２０２７年は変化の多い年になりそうです",
         "date": ""
       },
       {
         "rank": 7,
-        "headline": "",
+        "headline": "容子はお茶の先生で忙しくしていました",
         "date": ""
       },
       {
         "rank": 6,
-        "headline": "",
+        "headline": "洋一郎は９月に初の書籍出版をしました",
         "date": ""
       },
       {
         "rank": 5,
-        "headline": "",
+        "headline": "エンゲル係数の低い１年でした😆",
         "date": ""
       },
       {
         "rank": 4,
-        "headline": "",
+        "headline": "平野家は息子の伶がアメリカだったので",
         "date": ""
       },
       {
         "rank": 3,
-        "headline": "",
+        "headline": "%name%さんはどんな年でしたか？",
         "date": ""
       },
       {
         "rank": 2,
-        "headline": "",
+        "headline": "２０２６年の漢字は「嵐」でしたが",
         "date": ""
       },
       {
         "rank": 1,
-        "headline": "2027年もよろしくお願いします！",
+        "headline": "２０２６年もお世話になりました",
         "date": ""
       }
     ]
@@ -99,26 +99,10 @@
       "startButton": "発表スタート ▶",
       "nextAction": "次へ進む",
       "skipButton": "最後へ ▶▶",
-      "rankName": "第{rank}位",
       "rankRead": "第{rank}位、{headline}。{date}。",
       "newsHeading": "メッセージ",
-      "newsProgress": "10件中{count}件 入力済み",
-      "newsHeadlineLabel": "メッセージ",
-      "newsDateLabel": "時期（任意）",
-      "newsHeadlinePlaceholder": "15文字まで（半角は2文字で1文字分）",
-      "newsDatePlaceholder": "例：7月28日（行に重ねると出ます）",
-      "newsEmpty": "未入力",
-      "newsUp": "↑",
-      "newsDown": "↓",
-      "newsSwap": "第{rank}位と入れ替える",
-      "newsCheck": "パネルで確認",
-      "pasteOpen": "まとめて貼り付け",
-      "pasteLabel": "1行に1件ずつ、10行まで貼り付けてください",
-      "pasteFrom10": "第10位が先頭",
-      "pasteFrom1": "第1位が先頭",
-      "pasteApply": "割り当てる",
-      "pasteDone": "{count}件を割り当てました。",
-      "newsMissing": "第{rank}位のメッセージを入力してください。",
+      "newsProgress": "10行中{count}行 入力済み",
+      "newsMissing": "メッセージは10行入れてください（いま{count}行です）。",
       "draftFound": "入力の途中のカードがあります。",
       "draftResume": "続きから",
       "draftNew": "新しく作る",
@@ -127,10 +111,13 @@
       "exportButton": "内容をファイルに書き出す",
       "logOff": "保存先が未設定のため、まだ共有できません。",
       "newsTitleLabel": "メッセージのタイトル",
-      "newsFirst": "2027年もよろしくお願いします！",
       "introLineLabel": "最初の画面の言葉",
-      "tooLongCells": "{field}は{max}文字以内にしてください（半角は2文字で1文字分）。",
-      "openForm": "入力フォームを開く"
+      "openForm": "入力フォームを開く",
+      "newsPaste": "まとめて貼り付け",
+      "newsTooMany": "メッセージは10行までにしてください。",
+      "newsLong": "{rank}行目は{max}文字以内にしてください（いま{count}文字。半角は2文字で1文字分）。",
+      "newsDateLong": "{rank}行目の「／」の後ろは{max}文字以内にしてください。",
+      "newsHint": "・1行18文字まで、10行。上の行からパネルの上に並びます。\n・%name% は「受取人のお名前」に変わります（空欄なら「みなさん」）。\n・行の終わりに「／7月28日」と付けると、行に触れたときに時期が出ます。"
     }
   },
   "audio": {
@@ -285,7 +272,7 @@
       "maxLines": 3
     },
     "newsHeadline": {
-      "maxChars": 15,
+      "maxChars": 18,
       "maxLines": 1,
       "cells": true
     },

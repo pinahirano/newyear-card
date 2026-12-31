@@ -1,5 +1,5 @@
 // 全体の進行。時計を1つだけ持ち、状態と経過ミリ秒からすべての見た目を決める。
-import { loadConfig, fill, cellsOf } from './config.js';
+import { loadConfig, fill, cellsOf, withName } from './config.js';
 import { cardId, fetchCard } from './share.js';
 import { CardAudio } from './audio.js';
 import { Editor } from './editor.js';
@@ -29,8 +29,8 @@ const copy = () => config.copy[locale];
 // t0: カードを開いた / s0: 「発表スタート」/ g0: 発表が終わった。いずれも now の値（まだなら -1）
 const clock = { now: 2e4, t0: -1, s0: -1, g0: -1 };
 let state = 'LOAD', fired = new Set(), stage = null, manual = false, last = 0, usedKeyboard = false, geo = null, shots = [], lap = 0;
-// 発表の進み具合。list: 発表する順のニュース / rank: いま見せている1件 { item, s: 始めた時刻, f: 確定, e: 次へ } / single: 編集画面からの1件だけの確認
-let list = [], at = -1, rank = null, single = null, lastTap = -1e9, nextBits = 0;
+// 発表の進み具合。list: 発表する順のニュース / rank: いま見せている1件 { item, s: 始めた時刻, f: 確定, e: 次へ }
+let list = [], at = -1, rank = null, lastTap = -1e9, nextBits = 0;
 // ドローンが最後の場面（名前）まで見せ終えた時刻
 const readyAt = () => tm.finale.signature + lap;
 const cues = [
@@ -60,27 +60,29 @@ function setState(next) {
   state = next; document.body.dataset.state = next;
   const show = next === 'FLIP' || next === 'HOLD';
   if (next !== 'WAIT_START') closeLang();
-  ui.startBtn.hidden = next !== 'WAIT_START'; ui.tapNext.hidden = !show; ui.skipBtn.hidden = !(show || next === 'ZOOM') || !!single;
+  ui.startBtn.hidden = next !== 'WAIT_START'; ui.tapNext.hidden = !show; ui.skipBtn.hidden = !(show || next === 'ZOOM');
   ui.drumBtn.hidden = !(next === 'GREETING' || next === 'FINAL') || !config.sharing.enabled;
   if (usedKeyboard && !ui.app.inert && (next === 'WAIT_START' || (show && document.activeElement !== ui.skipBtn && document.activeElement !== ui.tapNext))) (show ? ui.tapNext : ui.startBtn).focus({ preventScroll: true });
 }
 
 /* ---------- 発表 ---------- */
-const pace = (n) => (n === 1 ? tm.rank.top : n <= 3 ? tm.rank.high : tm.rank.normal);
-const holdOf = (n) => Math.max(pace(n.rank).hold, tm.rank.readBase + tm.rank.readPerChar * cellsOf(n.headline).length);
+// 上の行から順に出す。最後の行をいちばん盛り上げ、その前の2行は少しゆっくりにする
+const isLast = (n) => n === list.at(-1);
+const pace = (n) => (isLast(n) ? tm.rank.top : list.indexOf(n) >= list.length - 3 ? tm.rank.high : tm.rank.normal);
+const holdOf = (n) => Math.max(pace(n).hold, tm.rank.readBase + tm.rank.readPerChar * cellsOf(n.headline).length);
 /** 次の順位へ。s は始まりの時刻（前の終わりちょうど） */
 function advance(s) {
   at++;
-  if (at >= list.length) { if (single) { endSingle(); return; } finish(s); return; }
-  const item = list[at], fix = reduced ? 900 : pace(item.rank).fix;
+  if (at >= list.length) { finish(s); return; }
+  const item = list[at], fix = reduced ? 900 : pace(item).fix;
   rank = { item, s, f: s + fix, e: s + fix + holdOf(item), told: false };
-  const ticks = stage.board.start(item, fix, { quiet: reduced }); audio.duck(true); audio.flaps(ticks); if (item.rank === 1 && !reduced) audio.effect('drumroll');
+  const ticks = stage.board.start(item, fix, { quiet: reduced }); audio.duck(true); audio.flaps(ticks); if (isLast(item) && !reduced) audio.effect('drumroll');
 }
 /** 紙吹雪を、発射音と一緒に左右から打ち上げる */
 function burst(n) { if (reduced) return; confetti.burst(clock.now, n); audio.effect('pop'); }
 function settle() {
-  const { item } = rank; rank.told = true; audio.cut('flaps', 'drumroll'); audio.effect(item.rank === 1 ? 'first' : 'fix'); audio.duck(false);
-  if (item.rank === 1) burst(260);
+  const { item } = rank; rank.told = true; audio.cut('flaps', 'drumroll'); audio.effect(isLast(item) ? 'first' : 'fix'); audio.duck(false);
+  if (isLast(item)) burst(260);
   ui.live.textContent = fill(copy().rankRead, item).replace(/\n/g, '').replace(/。(?=。)/g, '');
 }
 function finish(s) { clock.g0 = s; audio.cut('flaps', 'drumroll'); if (!rank && list.length) { at = list.length - 1; rank = { item: list[at], s: s - 1e6, f: s - 1e5, e: s, told: true }; stage.board.show(list); } }
@@ -105,7 +107,7 @@ function tapNext(e) {
   step(0);
 }
 function skipAll() {
-  if (clock.s0 < 0 || clock.g0 >= 0 || single) return;
+  if (clock.s0 < 0 || clock.g0 >= 0) return;
   audio.unlock(); audio.cue('board'); confetti.clear();
   if (list.length) { at = list.length - 1; const it = list[at]; rank = { item: it, s: clock.now - 1e6, f: clock.now - 1e5, e: clock.now, told: true }; stage.board.show(list); }
   // 照明とズームが途中なら、終わったところまで進める
@@ -145,24 +147,24 @@ function runCues() {
 }
 
 /* ---------- カードを開く ---------- */
-function open(next, { asPreview = false, final = false, only = null } = {}) {
-  card = next; preview = asPreview; single = only;
-  list = only ? [only] : card.news.filter((n) => n.headline); at = -1; rank = null;
+function open(next, { asPreview = false, final = false } = {}) {
+  card = next; preview = asPreview;
+  list = card.news.filter((n) => n.headline).map((n) => ({ ...n, headline: say(n.headline) })).reverse(); at = -1; rank = null;
   Object.assign(clock, { t0: clock.now, s0: -1, g0: -1 });
   fired = new Set(); state = ''; delete document.body.dataset.greet; confetti.clear(); ui.live.textContent = '';
   ui.signatureText.hidden = true; ui.previewBack.hidden = !preview;
   stage.board.clear(); audio.open(card.musicId); applyText(); layout();
-  if (final || only) {
-    // final: 編集画面から元のカードの完成画面へ戻る / only: パネルの前から始める。途中の合図と音は繰り返さない。
-    clock.now += 9e4; clock.s0 = clock.now - (final ? 6e4 : tm.start.first - 300);
-    if (final) { finish(clock.now - readyAt() - 3e3); at = list.length; }
+  if (final) {
+    // 編集画面から元のカードの完成画面へ戻る。途中の合図と音は繰り返さない。
+    clock.now += 9e4; clock.s0 = clock.now - 6e4; finish(clock.now - readyAt() - 3e3); at = list.length;
     audio.quiet = true; runCues(); audio.quiet = false;
   }
   setState(stateAt(view())); paint();
 }
-function endSingle() { single = null; rank = { ...rank, e: Infinity }; editorBack(); }
 
 /* ---------- 文字 ---------- */
+/** 本文の「%name%」を受取人の名前にする */
+const say = (t) => withName(t, card.recipient);
 const names = () => ({ sender: card.sender, recipient: card.recipient });
 /** 受取人が空欄のときは、代わりの言葉を出す */
 const toName = (key) => { const c = copy(); return card.recipient ? fill(c[key], names()) : c[key + 'Empty']; };
@@ -170,7 +172,7 @@ function applyText() {
   const c = copy(), v = names(), set = (el, t) => { el.textContent = t; };
   document.documentElement.lang = locale; document.title = fill(c.pageTitle, v);
   set(ui.introLine, card.introLine); set(ui.startBtn, c.startButton); set(ui.skipBtn, c.skipButton); ui.tapNext.setAttribute('aria-label', c.nextAction);
-  set(ui.message, card.message); set(ui.title, card.title); set(ui.signatureText, fill(c.signature, v));
+  set(ui.message, say(card.message)); set(ui.title, card.title); set(ui.signatureText, fill(c.signature, v));
   set(ui.previewBack, c.back); ui.drumBtn.setAttribute('aria-label', c.openForm);
   const many = Object.keys(config.copy).length > 1; ui.langBtn.disabled = !many;
   if (many) { ui.langBtn.setAttribute('aria-label', c.language); ui.langBtn.removeAttribute('aria-hidden'); } else ui.langBtn.setAttribute('aria-hidden', 'true');
@@ -207,7 +209,7 @@ function layout() {
   const narrow = W < H, big = Math.min(wide, W * (narrow ? 0.9 : 0.7)), y0 = Math.max(0.045 * H, safeT + (W < 600 && (audio.available || preview) ? 58 : 10)), room = H * (narrow ? 0.34 : 0.31), hold = tm.droneShow.hold;
   const title = layoutText(card.title, { family: lf, weight: LW, size: clamp((narrow ? 0.12 : 0.15) * H, 34, 170), maxW: big, minScale: 0.7, leading: 1.2 });
   const nameOf = (t) => layoutText(t, { family: lf, weight: LW, size: clamp((narrow ? 0.14 : 0.2) * H, 36, 200), maxW: big, leading: 1.12 });
-  const pages = layoutMessage(card.message, { family: lf, weight: LW, maxW: big, maxH: room, max: clamp((narrow ? 0.085 : 0.12) * H, 30, 120), min: Math.min(clamp(W * 0.075, 23, 32), 0.07 * H) });
+  const pages = layoutMessage(say(card.message), { family: lf, weight: LW, maxW: big, maxH: room, max: clamp((narrow ? 0.085 : 0.12) * H, 30, 120), min: Math.min(clamp(W * 0.075, 23, 32), 0.07 * H) });
   shots = [{ key: 'title', L: title, color: ledTitle, hold }, { key: 'recipient', L: nameOf(toName('introName')), color: ledName, hold }, ...pages.map((L, i) => ({ key: 'message' + i, L, color: ledMessage, hold: Math.max(hold, 1500 + 110 * L.lines.join('').length) })), { key: 'name', L: nameOf(fill(c.signature, v)), color: ledName, hold }];
   const ledH = Math.max(...shots.map((f) => f.L.height)), ledW = Math.max(...shots.map((f) => f.L.width)), sy = Math.max(y0 + ledH / 2, (y0 + 0.36 * H) / 2);
   for (const f of shots) f.plain = !drones.setText(f.key, f.L, lf, LW, W / 2, sy, f.color);
@@ -285,7 +287,6 @@ function editorBack() { audio.stop(); previewed = true; editor.load(draft); ui.a
 const editor = new Editor(config, {
   copy, locale: () => locale,
   onPreview: (d) => { draft = d; previewed = true; editor.hide(); ui.app.inert = false; open(draft, { asPreview: true }); ui.previewBack.focus({ preventScroll: true }); usedKeyboard = false; },
-  onCheck: (it, d) => { draft = d; previewed = true; editor.hide(); ui.app.inert = false; audio.open(d.musicId); audio.unlock(); open({ ...received, newsTitle: d.newsTitle.trim() || received.newsTitle, musicId: d.musicId }, { asPreview: true, only: it }); usedKeyboard = false; },
   onClose: () => { editor.hide(); ui.app.inert = false; if (previewed) { previewed = false; open(received, { final: true }); } if (usedKeyboard) ui.drumBtn.focus({ preventScroll: true }); },
 });
 ui.drumBtn.addEventListener('click', () => {

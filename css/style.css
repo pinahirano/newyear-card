@@ -102,19 +102,9 @@ button{cursor:pointer;background:none;border:0;touch-action:manipulation}
 .newsTop{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 #newsHeading{font-family:var(--display);color:var(--gold);font-size:22px}
 #newsProgress{font-size:14px;color:#b8c6dd;font-variant-numeric:tabular-nums}
-#pasteBox{display:grid;gap:8px;padding:12px;border-radius:12px;background:#0b241780}
-#pasteBox label{font-size:14px}
-#pasteBox textarea,#pasteBox select{width:100%;min-height:46px;border-radius:10px;border:1px solid #6fa587;background:#0b2417;padding:10px 12px;font-size:16px;resize:vertical}
-#newsList{list-style:none;display:flex;flex-direction:column;gap:8px}
-#newsList li{border:1px solid #6fa58766;border-radius:12px;background:#0b241766;overflow:hidden}
-#newsList .head{width:100%;display:grid;grid-template-columns:4.6em 1fr auto;gap:8px;align-items:center;text-align:left;border:0;border-radius:0;min-height:50px;padding:6px 14px}
-#newsList .head b{color:#ffd94a}
-#newsList .head span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
-#newsList .head span.none{color:#8d9bb8}
-#newsList .head::after{content:"";width:9px;height:9px;border:solid #b8c6dd;border-width:0 2px 2px 0;transform:rotate(45deg);margin-top:-4px}
-#newsList .head[aria-expanded=true]::after{transform:rotate(-135deg);margin-top:4px}
-#newsList .body{display:grid;gap:12px;padding:6px 14px 14px}
-#newsList .acts{display:grid;grid-template-columns:52px 52px 1fr;gap:8px}
+#newsProgress.over{color:#ffb8b0}
+#newsText{line-height:1.7;white-space:pre;overflow-x:auto}
+#newsHint{grid-column:1/-1;font-size:13px;line-height:1.6;color:#b8c6dd;white-space:pre-line}
 #editor button:disabled{opacity:.4;cursor:default}
 #edDraft{border:1px solid var(--gold);border-radius:12px;padding:12px;display:grid;gap:10px}
 #editor #edClear,#editor #edExport{border-color:transparent;color:#cffbdd;min-height:44px}
