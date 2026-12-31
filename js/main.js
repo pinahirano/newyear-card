@@ -34,7 +34,7 @@ let list = [], at = -1, rank = null, lastTap = -1e9, nextBits = 0;
 // ドローンが最後の場面（名前）まで見せ終えた時刻
 const readyAt = () => tm.finale.signature + lap;
 /** ドローンが1周するたびに、ヒューマノイドが手前を通り過ぎる。通り始めてからのミリ秒（まだなら -1） */
-const running = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); if (t < 0) return -1; const one = lap + tm.droneShow.morph; return t % (one * Math.ceil((Math.max(stage.sets.run.ms + 2700, stage.sets.run.end) + 300) / one)); }; // 1周が短いカードでは、全部が終わるまで次の登場を待つ
+const running = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); if (t < 0) return -1; const one = lap + tm.droneShow.morph; return t % (one * Math.ceil((Math.max(stage.sets.run.out + 3400, stage.sets.run.end) + 100) / one)); }; // 1周が短いカードでは、全部が終わるまで次の登場を待つ
 /** ドローンが1周する間に1回、人工衛星が空を横切る。横切る進み具合 0〜1（いないときは -1） */
 const orbit = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - tm.finale.signature; if (t < 0) return -1; const one = lap + tm.droneShow.morph, k = ((t % one) / one - 0.3) / 0.62; return k <= 1 ? Math.max(-1, k) : -1; };
 const cues = [

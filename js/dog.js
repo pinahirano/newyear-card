@@ -1,47 +1,43 @@
-// 4足歩行ロボットの動き。左の階段を登り、奥の段を歩き、右の階段を下りて袖へ消える。関節の位置を舞台の座標で計算し、3D と簡易表示の両方で使う。
-import { RISER, STAIRS, WALK, clamp, lerp, smooth, smoother } from './set.js';
+// 4足歩行ロボットの動き。奥の段からせり上がって前へ歩き、左へ歩きながら1回手を振り、左の階段を下りて、手前の床を右の袖まで走る。
+// 関節の位置を舞台の座標で計算し、3D と簡易表示の両方で使う。
+import { LIFT, RISER, STAIRS, WALK, clamp, lerp, smooth, smoother } from './set.js';
+import { arc, footfalls, place, slope, trail } from './gait.js';
 import { joint } from './robot.js';
 
-const K = WALK.SIZE, TREAD = (STAIRS.front - RISER.z) / STAIRS.n, RISE = RISER.y / STAIRS.n, TAU = Math.PI * 2;
+const K = WALK.SIZE, TAU = Math.PI * 2;
 /** 足の付け根の高さと前後・左右の位置、足の骨1本の長さ（舞台の大きさ） */
 export const DOG = { hip: 0.72 * K, half: 0.46 * K, side: 0.22 * K, bone: 0.42 * K };
-const STEP = 1.12, DUTY = 0.58, FOLD = 0.5;
-// 足ごとの順番。階段を下りるときも、奥の段では near の足が客席側になる
-const LEGS = [{ front: false, near: true, at: 0 }, { front: true, near: true, at: 0.27 }, { front: false, near: false, at: 0.5 }, { front: true, near: false, at: 0.77 }];
-
-/** 階段を坂とみなした高さ。体の高さと傾きに使う */
-const slope = (z) => clamp((STAIRS.front - z) / TREAD + 0.5, 0, STAIRS.n) * RISE;
-/** 足を置く場所。踏み板の縁を避け、その板の高さに置く */
-function place(x, z) {
-  const n = Math.floor((STAIRS.front - z) / TREAD); if (n < 0) return [x, 0, Math.max(z, STAIRS.front + 0.09)]; if (n >= STAIRS.n - 1) return [x, RISER.y, z];
-  const near = STAIRS.front - n * TREAD; return [x, RISE * (n + 1), clamp(z, near - TREAD + 0.1, near - 0.1)];
-}
-/** 道筋の d まで進んだところの、胴の中心と進む向き */
-function body(pts, d) {
-  const at = (q) => { const i = clamp(q / pts.gap, 0, pts.length - 1.001), n = Math.floor(i), over = q < 0 ? q : Math.max(0, q - pts.total); return [lerp(pts[n][0], pts[n + 1][0], i - n) + over, lerp(pts[n][1], pts[n + 1][1], i - n)]; };
-  const [x, z] = at(d), a = at(d - 0.4), b = at(d + 0.4), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return { x, z, fx: (b[0] - a[0]) / l, fz: (b[1] - a[1]) / l };
-}
+const FOLD = 0.5, WAVE = 2000, RUN = 5.2;
+// 足ごとの順番。at は歩くとき、run は走るとき（対角の足をそろえる）。side: 1 は体の右。左へ歩く間、客席側になるのは左の前足
+const LEGS = [{ front: false, side: 1, at: 0, run: 0 }, { front: true, side: 1, at: 0.27, run: 0.5 }, { front: false, side: -1, at: 0.5, run: 0.5 }, { front: true, side: -1, at: 0.77, run: 0 }];
+/** 走っている度合い。階段を下りきってから */
+const dash = (z) => smooth(z, STAIRS.front - 0.35, STAIRS.front + 0.35);
 /** 体から見た位置（前 f、右 r）→ 舞台の x, z */
 const out = (b, f, r) => [b.x + b.fx * f - b.fz * r, b.z + b.fz * f + b.fx * r];
 
-/** 歩いている姿。いないときは null */
+/** 動きの予定表。meet: ヒューマノイドが中央で宙返りする時刻。その真下を走り抜けるように、歩く速さを合わせる */
+export function dogPlan(set, meet) {
+  const x0 = set.up.dog, X = set.lane, r = 0.95, q = 0.8, zb = LIFT.front, zf = WALK.LANE, raw = [[x0, LIFT.z], ...arc(x0 - r, zb - r, r, 0, 0.5), ...arc(-X + r, zb + r, r, 1.5, 1), ...arc(-X + q, zf - q, q, 1, 0.5), [set.half + 0.6, zf]];
+  let k = 1, tr; for (let i = 0; i < 8; i++) { tr = trail(raw, (x, z) => (z > STAIRS.front + 0.1 ? RUN : (z > RISER.z ? 1.75 : z < zb - 0.3 ? 1.6 : 1.7) * k), { soft: 16 }); const c = tr.when(([x, z]) => z > STAIRS.front && x >= 0), f = tr.when(([, z]) => z > STAIRS.front - 0.4); k = clamp(k * (f / Math.max(1, f + meet - LIFT.ms - c)), 0.6, 1.6); }
+  const steps = footfalls(tr, { cycle: (z) => lerp(1.12, 2, dash(z)), lags: LEGS.map((l) => (z) => lerp(l.at, l.run === 0 && l.at > 0.5 ? 1 : l.run, dash(z))), duty: (z) => lerp(0.58, 0.4, dash(z)) });
+  const a = tr.when(([x, z]) => z > zb - 0.02 && x < x0 - r - 0.1), b = tr.when(([x, z]) => z > zb + 0.6 && x < -1);
+  return { tr, steps, ms: LIFT.ms + tr.ms, wave: LIFT.ms + Math.min((a + b) / 2, a + 950), down: LIFT.ms + tr.when(([x, z]) => x < -1 && z > -2.6), cross: LIFT.ms + tr.when(([x, z]) => z > STAIRS.front && x >= 0) };
+}
+
+/** 登場してからの姿。いないときは null */
 export function dogAt(run, set) {
-  const { from, ms, trail } = set.dog, t = run - from; if (!(run >= 0) || t < 0 || t > ms) return null;
-  const d = trail.dist(t, Math.min(trail.length - 2, trail.find(t))), b = body(trail, d);
-  // 奥の段を横切る間に2回、歩き続けながら片手を上げて振る
-  const wave = Math.max(...trail.waves.map((c) => { const u = t - c + 1000; return smoother(u, 0, 500) * (1 - smoother(u, 1500, 2000)); }));
-  const [, zf] = out(b, DOG.half, 0), [, zb] = out(b, -DOG.half, 0), hf = slope(zf), hb = slope(zb), climb = smooth(Math.abs(hf - hb), 0.05, 0.4), hip = DOG.hip - 0.07 * climb + 0.015 * Math.sin((d / STEP) * TAU * 2), pitch = Math.atan2(hf - hb, DOG.half * 2) + 0.07 * wave, y = (hf + hb) / 2 + hip, c = Math.cos(pitch), s = Math.sin(pitch);
-  const legs = LEGS.map(({ front, near, at }) => {
-    const base = front ? DOG.half : -DOG.half, side = near ? DOG.side : -DOG.side, q = d / STEP + at, k = Math.floor(q), f = q - k;
-    // 踏む場所は、胴がその真上を通るところに先に決めておく。着いている間は動かない
-    const spot = (i) => { const o = body(trail, (i + DUTY / 2 - at) * STEP); return place(...out(o, base, side)); };
-    let foot = spot(k); if (f > DUTY) { const e = (f - DUTY) / (1 - DUTY), to = spot(k + 1), m = smoother(e), up = to[1] > foot[1] + 0.01 ? smooth(e, 0, 0.45) : to[1] < foot[1] - 0.01 ? smooth(e, 0.55, 1) : m; foot = [lerp(foot[0], to[0], m), lerp(foot[1], to[1], up) + (0.17 - 0.06 * climb) * Math.sin(Math.PI * e), lerp(foot[2], to[2], m)]; }
-    const [hx, hz] = out(b, base * c, side), hy = y + base * s;
+  const { tr, steps, ms, wave: mid } = set.dog, t = run - LIFT.ms; if (!(run >= 0) || run > ms) return null;
+  const sunk = t < 0 ? LIFT.deep * (1 - smoother(run / LIFT.ms)) : 0, d = t > 0 ? tr.dist(t) : 0, b = tr.at(d, 0.4), p = steps.phase(d), fast = dash(b.z) * smooth(d, 1, 2), turn = p * TAU;
+  // 左へ歩く間に1回、歩き続けながら客席側の前足を上げて振る
+  const u0 = run - mid + WAVE / 2, wave = smoother(u0, 0, 480) * (1 - smoother(u0, WAVE - 480, WAVE));
+  const [, zf] = out(b, DOG.half, 0), [, zb] = out(b, -DOG.half, 0), hf = slope(zf), hb = slope(zb), climb = smooth(Math.abs(hf - hb), 0.05, 0.4), hip = DOG.hip - 0.07 * climb - 0.05 * fast + lerp(0.015 * Math.sin(turn * 2), 0.05 * Math.cos(turn * 2), fast) * smooth(d, 0, 0.5), pitch = Math.atan2(hf - hb, DOG.half * 2) + 0.07 * wave + 0.035 * fast * Math.sin(turn * 2), y = (hf + hb) / 2 + hip, c = Math.cos(pitch), s = Math.sin(pitch);
+  const legs = LEGS.map(({ front, side: sd }, n) => {
+    const base = front ? DOG.half : -DOG.half, side = sd * DOG.side, foot = steps.foot(n, p, (q) => place(...out(tr.at(q, 0.4), base, side)), 0.17 - 0.06 * climb + 0.06 * fast), [hx, hz] = out(b, base * c, side), hy = y + base * s;
     // 体の向きの面で曲げ、左右のずれは足先へ向けて少しずつ足す
     let u = (foot[0] - hx) * b.fx + (foot[2] - hz) * b.fz, w = -(foot[0] - hx) * b.fz + (foot[2] - hz) * b.fx, v = foot[1] - hy; v = -(FOLD + 0.05 * Math.log1p(Math.exp((-v - FOLD) / 0.05)));      // 足を畳みすぎると膝が跳ね上がるので、付け根から一定より近づけない
-    if (front && near && wave > 0) { const a = lerp(Math.atan2(v, u), 1.85 + 0.36 * Math.sin((t / 1000) * Math.PI * 4.4), wave), r = lerp(Math.hypot(u, v), 0.8 * K, wave); u = Math.cos(a) * r; v = Math.sin(a) * r; w *= 1 - wave; }
-    const [knee, end] = joint([0, 0], [u, v], DOG.bone, 1), to = ([p, h], g) => [hx + b.fx * p - b.fz * w * g, hy + h, hz + b.fz * p + b.fx * w * g];
-    return { front, near, hip: [hx, hy, hz], knee: to(knee, 0.5), foot: to(end, 1) };
+    const up = front && sd < 0 ? wave : 0; if (up > 0) { const a = lerp(Math.atan2(v, u), 1.85 + 0.36 * Math.sin((u0 / 1000) * Math.PI * 4.4), up), l = lerp(Math.hypot(u, v), 0.8 * K, up); u = Math.cos(a) * l; v = Math.sin(a) * l; w *= 1 - up; }
+    const [knee, end] = joint([0, 0], [u, v], DOG.bone, 1), to = ([a, h], g) => [hx + b.fx * a - b.fz * w * g, hy + h - sunk, hz + b.fz * a + b.fx * w * g];
+    return { front, hip: [hx, hy - sunk, hz], knee: to(knee, 0.5), foot: to(end, 1) };
   });
-  return { x: b.x, y, z: b.z, yaw: Math.atan2(-b.fz, b.fx), pitch, wave, legs, nod: 0.05 * Math.sin((d / STEP) * TAU), fx: b.fx, fz: b.fz };
+  return { x: b.x, y: y - sunk, z: b.z, yaw: Math.atan2(-b.fz, b.fx), pitch, wave, sunk, legs, /** 客席のほうへ顔を向ける度合い（左右） */ look: -b.fx * (0.2 + 0.7 * wave) * (1 - 0.6 * fast), nod: 0.05 * Math.sin(turn) * (1 - fast), fx: b.fx, fz: b.fz };
 }

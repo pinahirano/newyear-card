@@ -1,6 +1,6 @@
 // ヒューマノイドの立体。関節の位置（robot.js）に合わせて部品を並べる。
 import * as THREE from 'three';
-import { PASS, WALK } from './set.js';
+import { LIFT, PASS, RISER, WALK } from './set.js';
 import { DOG, dogAt } from './dog.js';
 import { ARM, robotAt } from './robot.js';
 
@@ -13,7 +13,7 @@ export function buildHead(H) { put(H, ball, shell, 0, 0.02, 0, [0.15, 0.175, 0.1
 
 export class Robot {
   constructor() {
-    const G = this.group = new THREE.Group(); G.visible = false; G.position.z = PASS.LANE; G.scale.setScalar(PASS.SIZE); this.movers = [G];
+    const G = this.group = new THREE.Group(); G.visible = false; G.scale.setScalar(PASS.SIZE); this.movers = [G]; this.a = new THREE.Vector3(0, 1, 0); this.d = new THREE.Vector3();
     const node = () => { const g = new THREE.Group(); G.add(g); this.movers.push(g); return g; };
     buildTorso(this.torso = node()); buildHead(this.head = node());
     /** 2点をつなぐ部品。根元側に関節の玉を付ける */
@@ -25,15 +25,26 @@ export class Robot {
     });
   }
   update(run, set) {
-    const p = robotAt(run, set); this.group.visible = !!p; if (!p) return;
-    const link = (g, a, b, z) => { g.position.set(a[0], a[1], z); g.rotation.z = -Math.atan2(b[0] - a[0], b[1] - a[1]); };
+    const p = robotAt(run, set); this.group.visible = !!p; if (!p) return; this.group.position.set(...p.pos); this.group.rotation.y = p.yaw;
+    const a = this.a, d = this.d, link = (g, from, to) => { g.position.set(...from); g.quaternion.setFromUnitVectors(a, d.set(to[0] - from[0], to[1] - from[1], to[2] - from[2]).normalize()); };
     this.torso.position.set(...p.hip, 0); this.torso.rotation.z = -p.spine; this.head.position.set(...p.head, 0); this.head.rotation.z = -p.tilt;
-    for (const s of this.sides) {
-      link(s.thigh, p.hip, p.knee, s.leg); link(s.shin, p.knee, p.foot, s.leg); link(s.upper, p.neck, p.elbow, s.arm); link(s.fore, p.elbow, p.hand, s.arm);
+    this.sides.forEach((s, i) => {
+      const q = p.sides[i]; link(s.thigh, [...p.hip, s.leg], q.knee); link(s.shin, q.knee, q.foot); link(s.upper, [...p.neck, s.arm], q.elbow); link(s.fore, q.elbow, q.hand);
       // 足の裏は、すねに対して直角。床に着いている間は床と平らにする
-      const shin = this.sides[0].shin.rotation.z, flat = Math.min(1, Math.max(0, p.foot[1] / 0.25)); s.foot.position.set(...p.foot, s.leg); s.foot.rotation.z = Math.atan2(Math.sin(shin + Math.PI), Math.cos(shin + Math.PI)) * flat;
-      s.hand.position.set(...p.hand, s.arm); s.hand.rotation.z = s.fore.rotation.z;
-    }
+      const shin = -Math.atan2(q.foot[0] - q.knee[0], q.foot[1] - q.knee[1]), flat = p.flip ? Math.min(1, Math.max(0, q.foot[1] / 0.25)) : 0; s.foot.position.set(...q.foot); s.foot.rotation.z = Math.atan2(Math.sin(shin + Math.PI), Math.cos(shin + Math.PI)) * flat;
+      s.hand.position.set(...q.hand); s.hand.rotation.z = -Math.atan2(q.hand[0] - q.elbow[0], q.hand[1] - q.elbow[1]);
+    });
+  }
+}
+/** 2体がせり上がる奥の段の床。暗い穴と、光る枠 */
+export class Lift {
+  constructor() {
+    const G = this.group = new THREE.Group(); G.visible = false; this.glow = new THREE.MeshStandardMaterial({ color: '#eafff2', emissive: '#c8ffd8', emissiveIntensity: 2.2, transparent: true }); this.dark = new THREE.MeshBasicMaterial({ color: '#010503', transparent: true });
+    this.pads = [[0.62, 0.62], [0.5, 1.05]].map(([w, l]) => { const p = new THREE.Group(); G.add(p); put(p, new THREE.BoxGeometry(w * 2, 0.012, l * 2), this.dark); for (const s of [-1, 1]) { put(p, new THREE.BoxGeometry(w * 2 + 0.08, 0.03, 0.05), this.glow, 0, 0.01, s * l); put(p, new THREE.BoxGeometry(0.05, 0.03, l * 2), this.glow, s * w, 0.01, 0); } return p; });
+  }
+  update(run, set) {
+    const on = run >= 0 ? Math.min(1, run / 200) * Math.min(1, Math.max(0, (LIFT.ms + 900 - run) / 700)) : 0; this.group.visible = on > 0; if (!on) return;
+    [set.up.bot, set.up.dog].forEach((x, i) => this.pads[i].position.set(x, RISER.y + 0.012, LIFT.z)); this.glow.opacity = on; this.dark.opacity = Math.min(1, run / 200) * Math.min(1, Math.max(0, (LIFT.ms - run) / 350));
   }
 }
 
@@ -54,7 +65,7 @@ export class Dog {
     const p = dogAt(run, set); this.group.visible = !!p; if (!p) return; const k = WALK.SIZE, a = this.a, d = this.d;
     const link = (g, from, to) => { g.position.set(...from).divideScalar(k); g.quaternion.setFromUnitVectors(a, d.set(to[0] - from[0], to[1] - from[1], to[2] - from[2]).normalize()); };
     // 向き、傾きの順に回す。手を振る間は客席を見る
-    this.body.position.set(p.x, p.y, p.z).divideScalar(k); this.body.rotation.set(0, p.yaw, p.pitch, 'YZX'); this.head.rotation.set(0, -0.2 - 0.9 * p.wave, p.nod + 0.12 * p.wave - 0.6 * p.pitch * (1 - p.wave), 'YZX');
+    this.body.position.set(p.x, p.y, p.z).divideScalar(k); this.body.rotation.set(0, p.yaw, p.pitch, 'YZX'); this.head.rotation.set(0, p.look, p.nod + 0.12 * p.wave - 0.6 * p.pitch * (1 - p.wave), 'YZX');
     p.legs.forEach((l, i) => { const g = this.legs[i]; link(g.thigh, l.hip, l.knee); link(g.shin, l.knee, l.foot); g.foot.position.set(...l.foot).divideScalar(k); });
   }
 }

@@ -1,8 +1,9 @@
 // 3D描画を使えない環境向けの簡易描画。操作と演出の順序は本編と同じ。
-import { BOARD, CHORUS, PASS, WALK, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
+import { BOARD, CHORUS, LIFT, PASS, WALK, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
 import { HIP, foot, playing, walkAt } from './entrance.js';
 import { morphAt, robotAt } from './robot.js';
 import { dogAt } from './dog.js';
+import { parade } from './parade.js';
 import { soloAt } from './solo.js';
 import { satelliteAt, satelliteCanvas } from './satellite.js';
 import { Board, W as BW, H as BH } from './board.js';
@@ -36,7 +37,7 @@ export class Stage2D {
   lower() { return false; }
   raise() { return false; }
   setSign(t) { this.sign = signCanvas(t, this.style); }
-  resize(w, h, dpr) { Object.assign(this, { w, h }); this.dpr = Math.min(dpr, 2); this.c.width = w * this.dpr; this.c.height = h * this.dpr; this.sets = solveSet(w / h); }
+  resize(w, h, dpr) { Object.assign(this, { w, h }); this.dpr = Math.min(dpr, 2); this.c.width = w * this.dpr; this.c.height = h * this.dpr; this.sets = parade(solveSet(w / h)); }
   render(v) {
     const { g, w, h, tm, sets } = this, { S, G, F, now } = v, st = tm.start, fi = tm.finale, calm = this.reduced, time = calm ? 0 : now / 1000;
     const p = this.pose = cameraPose(sets, v, tm), P = (x, y, z) => project(p, w, h, x, y, z), lit = S < 0 ? 0 : smooth(S, st.lights, st.lights + 1500), end = G < 0 ? 0 : smoother(G, 0, fi.signature), flash = F < 0 ? 0 : smooth(F, 0, 70) * (1 - smooth(F, 160, 1100));
@@ -101,19 +102,21 @@ export class Stage2D {
       const X = BOARD.w / 2 - 0.19, Y = BOARD.h / 2 - 0.19; for (let i = 0; i < 34; i++) { const x = lerp(-X, X, i / 33); dot(P(x + sets.board.x, by + Y, BOARD.z), 0.055, i); dot(P(x + sets.board.x, by - Y, BOARD.z), 0.055, -i); } for (let i = 1; i < 17; i++) { const y = lerp(-Y, Y, i / 17); dot(P(sets.board.x - X, by + y, BOARD.z), 0.055, i); dot(P(sets.board.x + X, by + y, BOARD.z), 0.055, -i); }
     }
     // 4足歩行ロボット
-    const dog = dogAt(v.run, sets); if (dog) {
+    const rising = v.run >= 0 && v.run < LIFT.ms, hide = () => { g.save(); g.beginPath(); g.rect(0, 0, w, P(0, RISER.y, LIFT.z).y); g.clip(); };      // せり上がる間は、床より下を隠す
+    const drawDog = () => { const dog = dogAt(v.run, sets); if (!dog) return;
       const K = WALK.SIZE, line = (pts, r, c) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = P(...p); g.lineWidth = r * K * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c) => { const q = P(...p); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * K * q.s, 0, 7); g.fill(); };
       const cp = Math.cos(dog.pitch), sp = Math.sin(dog.pitch), at = (f, u, r = 0) => { const a = (f * cp - u * sp) * K; return [dog.x + dog.fx * a - dog.fz * r, dog.y + (u * cp + f * sp) * K, dog.z + dog.fz * a + dog.fx * r]; }, back = dog.fz < -0.5;
       const leg = (l) => { line([l.hip, l.knee, l.foot], 0.12, '#dfe7e3'); for (const p of [l.hip, l.knee, l.foot]) disc(p, 0.065, '#23282c'); }, legs = [...dog.legs].sort((a, b) => a.hip[2] - b.hip[2]);
-      const head = () => { const h = at(0.74, 0.25), turn = Math.max(dog.wave, clamp(dog.fz)), e = [h[0] + dog.fx * 0.08 * (1 - turn), h[1], h[2]]; disc(h, 0.16, '#f1f5f3'); if (!back) { disc(e, 0.105, '#050a0c'); for (const d of [-0.045, 0.045]) disc([e[0] + d, e[1] + 0.015, e[2]], 0.022, '#7dffd8'); } };
+      const head = () => { const h = at(0.74, 0.25), turn = Math.max(dog.wave, clamp(dog.fz * 1.4)), e = [h[0] + dog.fx * 0.08 * (1 - turn), h[1], h[2]]; disc(h, 0.16, '#f1f5f3'); if (!back) { disc(e, 0.105, '#050a0c'); for (const d of [-0.045, 0.045]) disc([e[0] + d, e[1] + 0.015, e[2]], 0.022, '#7dffd8'); } };
       if (back) head(); legs.slice(0, 2).forEach(leg); line([at(-0.55, 0.1), at(-0.68, 0.38)], 0.03, '#23282c'); disc(at(-0.68, 0.38), 0.04, '#7dffd8'); line([at(-0.43, -0.05), at(0.43, -0.05)], 0.26, '#23282c'); line([at(-0.4, 0.04), at(0.4, 0.04)], 0.27, '#f1f5f3'); if (!back) { line([at(0.5, 0.06), at(0.68, 0.22)], 0.13, '#23282c'); head(); } legs.slice(2).forEach(leg);
-    }
-    // 手前を通り過ぎるヒューマノイド
-    const bot = robotAt(v.run, sets); if (bot) {
-      const J = (p) => P(p[0] * PASS.SIZE, p[1] * PASS.SIZE, PASS.LANE), line = (pts, r, c) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = J(p); g.lineWidth = r * PASS.SIZE * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c) => { const q = J(p); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * PASS.SIZE * q.s, 0, 7); g.fill(); };
-      line([bot.neck, bot.elbow, bot.hand], 0.11, '#c3cfca'); line([bot.hip, bot.knee, bot.foot], 0.17, '#d3ddd9'); line([bot.hip, bot.neck], 0.29, '#f1f5f3'); line([bot.neck, bot.elbow, bot.hand], 0.1, '#f1f5f3'); for (const p of [bot.knee, bot.elbow, bot.hand, bot.foot]) disc(p, 0.065, '#23282c');
-      disc(bot.head, 0.165, '#f1f5f3'); const eye = [bot.head[0] - Math.cos(bot.tilt) * 0.09, bot.head[1] + Math.sin(bot.tilt) * 0.09]; disc(eye, 0.09, '#050a0c'); disc(eye, 0.035, '#7dffd8');
-    }
+    };
+    const drawBot = () => {
+      const bot = robotAt(v.run, sets); if (!bot) return; const K = PASS.SIZE, J = (p) => P(...bot.world(p)), line = (pts, r, c) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = J(p); g.lineWidth = r * K * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c) => { const q = J(p); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * K * q.s, 0, 7); g.fill(); };
+      const face = Math.sin(bot.yaw), order = Math.cos(bot.yaw) >= 0 ? [0, 1] : [1, 0], arm = (i) => { const s = bot.sides[i], n = [...bot.neck, s.elbow[2]]; line([n, s.elbow, s.hand], 0.1, i === order[0] ? '#c3cfca' : '#f1f5f3'); for (const p of [s.elbow, s.hand]) disc(p, 0.06, '#23282c'); }, leg = (i) => { const s = bot.sides[i]; line([[...bot.hip, s.foot[2] * 0.8], s.knee, s.foot], 0.16, i === order[0] ? '#d3ddd9' : '#e6edea'); for (const p of [s.knee, s.foot]) disc(p, 0.065, '#23282c'); };
+      arm(order[0]); order.forEach(leg); line([bot.hip, bot.neck], 0.29 + 0.1 * Math.abs(face), '#f1f5f3'); arm(order[1]);
+      disc(bot.head, 0.165, '#f1f5f3'); const c = Math.cos(bot.tilt), q = Math.sin(bot.tilt), eye = (z) => [bot.head[0] - c * 0.09, bot.head[1] + q * 0.09, z]; disc(eye(0), 0.09 + 0.02 * Math.abs(face), '#050a0c'); if (face > 0.3) for (const z of [-0.045, 0.045]) disc(eye(z), 0.024, '#7dffd8'); else disc(eye(0), 0.035, '#7dffd8');
+    };
+    if (rising) hide(); drawDog(); drawBot(); if (rising) g.restore();
     this.mouth = P(0, 1.6, RING.z); if (open) { const m = this.mouth, R = 6 * m.s, q = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, R); q.addColorStop(0, `rgba(200,255,170,${0.55 * open})`); q.addColorStop(1, 'rgba(120,255,120,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = q; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
   }
 }
