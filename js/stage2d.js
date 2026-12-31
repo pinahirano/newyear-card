@@ -1,5 +1,5 @@
 // 3D描画を使えない環境向けの簡易描画。操作と演出の順序は本編と同じ。
-import { BOARD, CHORUS, guitarBody, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
+import { BOARD, CHORUS, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 
@@ -37,8 +37,16 @@ export class Stage2D {
     const sh = RISER.y / STAIRS.n, sd = (STAIRS.front - RISER.z) / STAIRS.n; for (const s of [-1, 1]) for (let i = STAIRS.n - 1; i >= 0; i--) { const z = STAIRS.front - i * sd, a = s * STAIRS.x, b = s * (STAIRS.x + STAIRS.w), y = sh * (i + 1); poly([[a, y, z], [b, y, z], [b, y - sh, z], [a, y - sh, z]], rgb(38, 128, 78)); poly([[a, y, z], [b, y, z], [b, y - 0.06, z], [a, y - 0.06, z]], rgb(214, 255, 176)); }
     const open = G < 0 ? 0 : smooth(G, fi.gate - 250, fi.gate + 500), ring = (k, drop = false) => Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * Math.PI * 2, S_ = Math.sin(a); return [Math.cos(a) * RING.rx * k * (drop ? 1.14 : 1), drop ? 0 : RING.y + S_ * RING.rise * k, RING.z - S_ * RING.rz * k + (drop ? 0.55 : 0)]; });
     const low = ring(1, true).slice(24), up = ring(1).slice(24).reverse(); poly([...low, ...up], '#020b06'); poly(ring(1), open ? `rgb(${lerp(130, 235, open) | 0},255,${lerp(110, 200, open) | 0})` : rgb(120, 225, 110)); poly(ring(RING.inner), rgb(14, 74, 42));
-    // グランドピアノの影絵
-    const pz = RING.z, pb = '#040806'; poly([[0.05, 1.05, pz], [2.6, 1.05, pz], [2.6, 1.4, pz], [0.05, 1.4, pz]], pb); poly([[0.05, 1.45, pz], [0.05, 2.35, pz], [1.0, 2.35, pz], [1.8, 2.0, pz], [2.6, 1.85, pz], [2.6, 1.45, pz]], pb); for (const x of [0.2, 2.3]) poly([[x, 0.3, pz], [x + 0.16, 0.3, pz], [x + 0.16, 1.1, pz], [x, 1.1, pz]], pb); poly([[-1.1, 0.8, pz], [-0.45, 0.8, pz], [-0.45, 0.95, pz], [-1.1, 0.95, pz]], pb); for (const x of [-1.05, -0.56]) poly([[x, 0.3, pz], [x + 0.06, 0.3, pz], [x + 0.06, 0.8, pz], [x, 0.8, pz]], pb);
+    // グランドピアノ。3D と同じ輪郭を使う
+    { const f = 0.3, { x0, wide, back, top, open } = PIANO, T = f + top, ln = pianoOutline(), at = (y, o = ln) => o.map(([x, q]) => [x, y, back + q]), ink = '#07080a', beam = (a, b, y0, y1, z, c) => poly([[a, y0, z], [b, y0, z], [b, y1, z], [a, y1, z]], c);
+      for (const [x, q] of [[2.5, 0.42], [0.36, wide - 0.16]]) { beam(x - 0.12, x + 0.12, T - 0.52, T - 0.38, back + q, ink); beam(x - 0.06, x + 0.06, f + 0.16, T - 0.5, back + q, ink); beam(x - 0.05, x + 0.05, f, f + 0.16, back + q, '#d9b04a'); }
+      beam(0.4, 0.52, f + 0.12, T - 0.4, back + wide / 2, ink); beam(0.2, 0.4, f + 0.12, f + 0.16, back + wide / 2, '#d9b04a');
+      const lid = (o, d = 0) => o.map(([x, q]) => [x, T + 0.02 + q * Math.sin(open) + d, back + q * Math.cos(open)]), big = [[0.74, wide], ...ln.filter(([x]) => x > 0.74), [0.74, 0]];
+      poly(lid(big, 0.05), '#2a2f2e'); poly(lid(big), '#15100a'); for (let i = 0; i < 9; i++) { const q = 0.12 + i * 0.13; poly(lid([[0.85, q], [2.7 - i * 0.17, q], [2.7 - i * 0.17, q + 0.03], [0.85, q + 0.03]]), '#5b431d'); }
+      poly([...at(T), ...at(T - 0.4).reverse()], ink); poly(at(T - 0.4), ink); poly(at(T), '#16191a'); poly(at(T - 0.02, pianoOutline(0.93)), '#c8963c'); const near = ln.filter(([, q]) => q > 0.4); poly([...near.map(([x, q]) => [x, T, back + q]), ...near.map(([x, q]) => [x, T - 0.4, back + q]).reverse()], ink); poly([...near.map(([x, q]) => [x, T, back + q]), ...near.map(([x, q]) => [x, T - 0.025, back + q]).reverse()], '#59625f');
+      poly([[1.0, T, back + 1.36], [1.03, T, back + 1.36], [1.15, T + 0.67, back + 0.91], [1.12, T + 0.67, back + 0.91]], ink); poly([[0.3, T, back + 1.1], [0.36, T, back + 1.1], [0.5, T + 0.34, back + 1.1], [0.44, T + 0.34, back + 1.1]], '#f4f1e6');
+      poly([[-0.24, f + 1.01, back + 0.13], [0.09, f + 1.01, back + 0.13], [0.09, f + 1.01, back + wide - 0.13], [-0.24, f + 1.01, back + wide - 0.13]], '#f8f6ec'); beam(-0.28, x0, f + 0.84, f + 1.0, back + wide, ink);
+      beam(-1.03, -0.49, f + 0.46, f + 0.57, back + wide / 2, ink); for (const x of [-1.0, -0.57]) beam(x, x + 0.05, f, f + 0.48, back + wide / 2, ink); }
     // 羊の楽団
     const bt = calm ? 0.5 : v.beat, hop = (b) => Math.abs(Math.sin(Math.PI * b));
     sheep(g, P(-0.98, 1.0, RING.z), { beat: bt, bow: '#ffcf4a', side: 1, feet: [[0.32, -0.42], [0.42, -0.38]], hands: [[0.66, 0.26 + 0.12 * hop(bt)], [0.7, 0.26 + 0.12 * hop(bt + 0.5)]] });

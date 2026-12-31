@@ -9,6 +9,7 @@ import { FOV, TAN2, BOARD, RISER, RING, STAIRS, KIT, CHORUS, clamp, lerp, smooth
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 import { SheepBand } from './sheep.js';
+import { buildPiano } from './piano.js';
 
 const TIERS = [
   { dpr: 2, bloom: true, mirror: true, smoke: true, board: 1 },
@@ -139,12 +140,9 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
 
   /** 楽器と、羊の楽団 */
   buildBand(add, { lacquer, chrome, std }) {
-    const black = std('#08090b', 0.12, 0.5), matte = std('#101312', 0.6, 0.2), ivory = std('#f3f1e6', 0.4, 0), wood = std('#a4501c', 0.35, 0.1), brass = std('#d9b44a', 0.28, 1), shell = std('#b9d8c6', 0.3, 0.5), skin = std('#f2f0ea', 0.6, 0);
+    const matte = std('#101312', 0.6, 0.2), wood = std('#a4501c', 0.35, 0.1), brass = std('#d9b44a', 0.28, 1), shell = std('#b9d8c6', 0.3, 0.5), skin = std('#f2f0ea', 0.6, 0);
     const cyl = (r0, r1, h, mat, x, y, z) => add(new THREE.CylinderGeometry(r0, r1, h, 28), mat, x, y, z), box = (w, h, d, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
-    // グランドピアノ
-    const f = 0.3, s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(0, 1.35); s.lineTo(1.0, 1.35); s.bezierCurveTo(1.9, 1.3, 1.7, 0.75, 2.45, 0.7); s.bezierCurveTo(2.95, 0.62, 2.9, 0, 2.4, 0); s.closePath();
-    const slab = (h, y, tilt = 0) => { const m = add(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 20 }), black, 0.05, y, -2.0); m.rotation.x = -Math.PI / 2 + tilt; return m; }; slab(0.34, f + 0.72); slab(0.04, f + 1.12, 0.42);
-    box(0.3, 0.05, 1.2, ivory, -0.06, f + 0.98, -2.68); box(0.34, 0.12, 1.35, black, -0.05, f + 0.86, -2.68); for (const [x, z] of [[0.25, -2.15], [0.25, -3.15], [2.35, -2.35]]) cyl(0.09, 0.06, 0.74, black, x, f + 0.37, z); box(0.6, 0.12, 0.85, black, -0.75, f + 0.55, -2.68); for (const [x, z] of [[-0.98, -2.35], [-0.52, -2.35], [-0.98, -3.0], [-0.52, -3.0]]) box(0.06, 0.5, 0.06, black, x, f + 0.25, z);
+    const f = 0.3; this.stageG.add(buildPiano(f));
     // 譜面台
     const y = RISER.y; const stand = (x, z) => { const m = box(0.78, 0.44, 0.03, matte, x, y + 0.98, z); m.rotation.x = -0.3; cyl(0.018, 0.018, 0.95, matte, x, y + 0.48, z - 0.03); for (const a of [0.4, 2.5, 4.6]) { const l = cyl(0.014, 0.014, 0.42, matte, x + Math.cos(a) * 0.13, y + 0.12, z + Math.sin(a) * 0.13); l.rotation.set(Math.sin(a) * -0.9, 0, Math.cos(a) * 0.9); } };
     // コーラスの譜面台、コンガ、ドラム。縦画面で位置を変えるので、それぞれまとめておく
@@ -223,7 +221,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     this.faceMat.color.setScalar(lerp(0.4, 0.88, lit)); this.signMat.color?.setScalar(lerp(0.55, 1, lit));
     // 中央の輪が光り、ドローンが飛び立つ
     const open = G < 0 ? 0 : smooth(G, fi.gate - 250, fi.gate + 500) * lerp(1, 0.35, smooth(G, fi.signature, fi.signature + 2500));
-    this.ringMat.uniforms.open.value = open; this.halo.material.opacity = open * 0.6;
+    this.ringMat.uniforms.open.value = open; this.halo.material.opacity = open * 0.6 * (G < 0 ? 1 : 1 - 0.75 * smooth(G, fi.signature, fi.signature + 2500));
     this.rig.position.y = this.rigY + end * (this.sets.narrow ? this.sets.wide.h * 0.12 : 4);      // 最後は、ドローンの文字に重ならない高さへ上げる
     // スポットライト。順に灯り、ゆっくり首を振る
     this.beams.forEach((b, i) => { const on = S < 0 ? 0 : smooth(S - st.lights - Math.abs(i - 3.5) * 170, 0, 260); b.u.on.value = on * lerp(1, 0.6, end) * (1 + u.flash.value * 0.8); b.eye.material.opacity = on * 0.8; b.pivot.rotation.z = (i - 3.5) * -0.05 + (calm ? 0 : 0.2 * Math.sin(now * 0.00042 + i * 1.7)); b.pivot.rotation.x = 0.08 + (calm ? 0 : 0.06 * Math.sin(now * 0.0003 + i)); });

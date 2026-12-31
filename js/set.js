@@ -37,6 +37,15 @@ export function solveSet(asp) {
     final: { x: 0, y: wideY + (narrow ? 1 : 0.6), h: finalH },
   };
 }
+/** グランドピアノ。x0: 鍵盤側の端 / back: 奥の長い辺の z / top: 床から縁まで / open: 大屋根を開く角度 */
+export const PIANO = { x0: 0.1, len: 2.85, wide: 1.5, back: -3.43, top: 1.18, open: 0.7 };
+/** 胴の輪郭 [x, 奥からの距離]。手前の鍵盤側から、曲がった側板、尻、奥の長い辺の順。k で内側へ縮める。3D と簡易表示の両方で使う */
+export function pianoOutline(k = 1) {
+  const { x0, len, wide } = PIANO, cx = x0 + len * 0.45, cv = 0.55, out = [];
+  const curve = (a, b, c, d, n) => { for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t, f = (j) => u * u * u * a[j] + 3 * u * u * t * b[j] + 3 * u * t * t * c[j] + t * t * t * d[j]; out.push([f(0), f(1)]); } };
+  out.push([x0, wide], [0.5, wide], [0.85, wide]); curve([0.85, wide], [1.5, wide], [1.42, 0.98], [2.0, 0.92], 26); curve([2.0, 0.92], [2.4, 0.88], [x0 + len, 0.86], [x0 + len, 0.44], 18); curve([x0 + len, 0.44], [x0 + len, 0.12], [2.78, 0], [2.5, 0], 14); out.push([1.5, 0], [x0, 0]);
+  return k === 1 ? out : out.map(([x, v]) => [cx + (x - cx) * k, cv + (v - cv) * k]);
+}
 /** エレキギターの胴の輪郭。棹のほうが +x。3D と簡易表示の両方で使う */
 export function guitarBody(c) {
   c.moveTo(0.17, 0.05); c.bezierCurveTo(0.17, 0.12, 0.27, 0.1, 0.36, 0.19); c.bezierCurveTo(0.35, 0.29, 0.1, 0.22, -0.06, 0.2); c.bezierCurveTo(-0.2, 0.2, -0.2, 0.31, -0.33, 0.31); c.bezierCurveTo(-0.47, 0.3, -0.52, 0.14, -0.5, 0);

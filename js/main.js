@@ -39,7 +39,7 @@ const cues = [
   ['G', () => 0, () => { audio.duck(false); }],
   ['G', () => tm.finale.gate, () => { if (!reduced) audio.effect('launch'); }],      // ドローンが飛び立つ
   ['G', () => tm.finale.music, () => audio.cue('finale')],      // ドローンが見出しを描き終えてから
-  ['G', () => tm.finale.signature, () => { ui.signatureText.hidden = false; burst(160); nextBits = clock.now + 1500; }],
+  ['G', () => tm.finale.signature, () => { ui.signatureText.hidden = false; burst(160); nextBits = clock.now + 600; }],
   ['G', () => tm.finale.greeting, () => { document.body.dataset.greet = ''; }],
 ];
 const audio = new CardAudio(config.audio, { onChange: paintAudio, onUnavailable: () => toast(copy().audioUnavailable) });
@@ -77,7 +77,7 @@ function advance(s) {
   const ticks = stage.board.start(item, fix, { quiet: reduced }); audio.duck(true); audio.flaps(ticks); if (item.rank === 1 && !reduced) audio.effect('drumroll');
 }
 /** 紙吹雪を、発射音と一緒に左右から打ち上げる */
-function burst(n) { if (reduced) return; confetti.add(clock.now, n, true); audio.effect('pop'); }
+function burst(n) { if (reduced) return; confetti.burst(clock.now, n); audio.effect('pop'); }
 function settle() {
   const { item } = rank; rank.told = true; audio.cut('flaps', 'drumroll'); audio.effect(item.rank === 1 ? 'first' : 'fix'); audio.duck(false);
   if (item.rank === 1) burst(260);
@@ -246,7 +246,7 @@ function paint() {
 function step(dt) {
   clock.now += dt;
   runRanks(); runCues(); setState(stateAt(view()));
-  if (clock.g0 >= 0 && !reduced && nextBits && clock.now >= nextBits) { confetti.add(clock.now, 14); nextBits = clock.now + 1000 + Math.random() * 1000; }
+  if (clock.g0 >= 0 && !reduced && nextBits && clock.now >= nextBits) { confetti.snow(clock.now, 22); nextBits = clock.now + 1000; }
   paint();
 }
 const slow = { t: [], sum: 0, good: 0, raised: 0 };
@@ -291,7 +291,8 @@ const editor = new Editor(config, {
 ui.drumBtn.addEventListener('click', () => {
   if (preview) { editorBack(); return; }
   // 表示中のカードをもとに、次の1枚を作る。受取人と贈り主は引き継がない
-  previewed = false; editor.load({ ...card, recipient: '', sender: '' }, { offer: true }); ui.app.inert = true; editor.show();
+  // 音楽は止める。前の画面へ戻ると、完成画面を開き直して音楽も始める
+  audio.stop(); previewed = true; editor.load({ ...card, recipient: '', sender: '' }, { offer: true }); ui.app.inert = true; editor.show();
 });
 ui.previewBack.addEventListener('click', editorBack);
 

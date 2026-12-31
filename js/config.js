@@ -78,7 +78,7 @@ export function validateConfig(c) {
     for (const k of EFFECTS) {
       const fx = a.effects[k];
       if (fx == null) continue;
-      need(isObj(fx) && isLocalPath(fx.src) && isNum(fx.volume) && fx.volume >= 0 && fx.volume <= 1, `audio.effects.${k} が不正です`);
+      need(isObj(fx) && isLocalPath(fx.src) && isNum(fx.volume) && fx.volume >= 0 && fx.volume <= 1 && (fx.duck === undefined || typeof fx.duck === 'boolean'), `audio.effects.${k} が不正です`);
     }
   }
   for (const [g, keys] of Object.entries(TIMING)) {

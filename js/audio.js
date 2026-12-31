@@ -153,10 +153,11 @@ export class CardAudio {
     for (const d of [L, R]) for (let i = 0; i < n; i++) d[i] = Math.tanh(d[i]);
     this.play(buf, this.s.flapVolume, 0, 'flaps');
   }
-  play(buf, volume, skip, name) {
+  /** lower: 鳴っている間、BGM を下げるか */
+  play(buf, volume, skip, name, lower = true) {
     const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = buf; g.gain.value = volume; src.connect(g).connect(this.master); src.start(0, skip);
     // めくれる音の間は duck() で下げるので、ここでは数えない
-    this.keep({ src, g, name, until: name === 'flaps' ? 0 : this.ctx.currentTime + this.heard(buf) - skip }); this.balance();
+    this.keep({ src, g, name, until: name === 'flaps' || !lower ? 0 : this.ctx.currentTime + this.heard(buf) - skip }); this.balance();
   }
   /** 名前を指定して効果音を止める */
   cut(...names) { this.cutAt = performance.now(); for (const n of this.live) if (names.includes(n.name)) { n.until = 0; this.fade(n, 40); } this.balance(); }
@@ -200,7 +201,7 @@ export class CardAudio {
       const late = performance.now() - asked, skip = late > 600 && buf.duration > 2.5 && late < 2500 ? late / 1000 : 0;
       if (session !== this.session || (late > 600 && !skip) || this.ctx.state !== 'running') return;
       if (name === 'drumroll' && this.cutAt > asked) return;
-      this.play(buf, fx.volume, skip, name);
+      this.play(buf, fx.volume, skip, name, fx.duck !== false);
     } catch { /* 効果音がなくても続ける */ }
   }
 
