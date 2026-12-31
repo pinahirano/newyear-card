@@ -1,5 +1,5 @@
 // 締めくくり。音楽が終わったあと、羊たちが立ち上がって舞台の手前に一列に並び、おじぎをして、手を振りながら左右の袖へ退場する。
-// 道筋、向き、足の運びを計算し、3D と簡易表示の両方で使う。時刻 O は、ドローンが見出しで止まってからのミリ秒。
+// 道筋、向き、足の運びを計算し、3D と簡易表示の両方で使う。時刻 O は、羊が立ち上がり始めてからのミリ秒。
 import { RISER, STAIRS, clamp, lerp, smooth, smoother } from './set.js';
 import { CAST, PACE, along, ground } from './entrance.js';
 import { place, slope } from './gait.js';

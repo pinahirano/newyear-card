@@ -36,26 +36,33 @@ let list = [], at = -1, rank = null, lastTap = -1e9, nextBits = 0;
 const readyAt = () => tm.finale.signature + lap;
 /** ドローンが1周するたびに、ヒューマノイドが手前を通り過ぎる。通り始めてからのミリ秒（まだなら -1） */
 const demo = () => Math.max(stage.sets.run.out + 3400, stage.sets.run.end) + 100;
+const SHOWS = 2;      // ロボットが登場する回数
+/** 登場の間隔。1周が短いカードでは、全部が終わるまで次の登場を待つ */
+const interval = () => { const one = lap + tm.droneShow.morph; return one * Math.ceil(demo() / one); };
 const running = () => {
   const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); if (t < 0) return -1;
-  const one = lap + tm.droneShow.morph, every = one * Math.ceil(demo() / one), run = t % every;      // 1周が短いカードでは、全部が終わるまで次の登場を待つ
+  const every = interval(), run = t % every; if (t >= every * SHOWS) return -1;
   return end && t >= every && clock.now - run + demo() > end.at ? -1 : run;      // 音楽が終わるまでに演技が終わらないときは、もう登場しない
 };
-/* 締めくくり。ロボットの最初の演技が終わったあと、曲の終わりで演奏を止め、ドローンを見出しまで進めて止める。そのあと羊があいさつして退場する */
+/* 締めくくり。ロボットの演技が終わったあと、曲の終わりで演奏を止め、羊が立ち上がって前へ並ぶ。その間にドローンは見出しまで進んで止まる。羊はあいさつして退場する */
 // end: 終わりの予定 { at: 音楽が終わる時刻, beat: 止まったときの拍, legs: ドローンが見出しへ進む予定, bow: 羊が立ち上がる時刻 }
 let end = null;
 function runEnd() {
   if (clock.g0 < 0 || clock.e0 >= 0 || !lap || clock.now < clock.g0 + readyAt()) return;
-  const done = clock.g0 + readyAt() + (reduced ? 0 : demo());
+  const first = clock.g0 + readyAt() + (reduced ? 0 : demo()), all = first + (reduced ? 0 : interval() * (SHOWS - 1));
   if (!end) {
     if (audio.pending) return; const left = audio.left();
-    if (left === null) end = { at: Math.max(clock.now, done) + 500 }; else if (left > 0.1 && clock.now + left * 1000 >= done) { audio.last(); end = { at: clock.now + left * 1000 }; } else return;
+    if (left === null) end = { at: Math.max(clock.now, all) + 500 };
+    // 短い曲は2回目の演技が終わるまで待つ。長い曲は、次の終わりまでが長いので、1回目が終わっていれば止める
+    else if (left > 0.1 && clock.now + left * 1000 >= (audio.loopLen < 90 ? all : first)) { audio.last(); end = { at: clock.now + left * 1000 }; } else return;
   }
   if (!(audio.over ?? clock.now >= end.at)) return;
-  clock.e0 = clock.now; const b = audio.beat(clock.now), run = running(), home = drones.homeward(clock.now - clock.g0, tm); Object.assign(end, { beat: b, legs: home.legs, home: home.ms, bow: clock.now + Math.max(home.ms, run >= 0 ? demo() - run : 0) + 700 });
+  clock.e0 = clock.now; const b = audio.beat(clock.now), run = running(), home = drones.homeward(clock.now - clock.g0, tm); Object.assign(end, { beat: b, legs: home.legs, bow: clock.now + (run >= 0 ? demo() - run : 0) + 500 });
+  // 羊が並び終えるまでに見出しへ着く。場面が多いカードでは、その分だけ速く進める
+  end.rate = Math.max(1, home.ms / (end.bow - clock.now + stage.sets.closing.lined)); end.home = home.ms / end.rate;
 }
 /** ドローンの場面を決める時刻。音楽が終わったら見出しまで進み、そこで止まる */
-const flying = (G) => { if (clock.e0 < 0) return G; const t = clock.now - clock.e0; if (t >= end.home) return Infinity; const [r, s, ms] = end.legs.findLast((l) => l[0] <= t); return s + Math.min(t - r, ms); };
+const flying = (G) => { if (clock.e0 < 0) return G; const t = clock.now - clock.e0; if (t >= end.home) return Infinity; const u = t * end.rate, [r, s, ms] = end.legs.findLast((l) => l[0] <= u); return s + Math.min(u - r, ms); };
 /** ドローンが1周する間に1回、人工衛星が空を横切る。横切る進み具合 0〜1（いないときは -1） */
 const orbit = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - tm.finale.signature; if (t < 0) return -1; const one = lap + tm.droneShow.morph, k = ((t % one) / one - 0.3) / 0.62; return k <= 1 ? Math.max(-1, k) : -1; };
 const cues = [
