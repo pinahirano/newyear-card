@@ -1,6 +1,9 @@
 // 3D描画を使えない環境向けの簡易描画。操作と演出の順序は本編と同じ。
-import { BOARD, CHORUS, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
-import { LANE, SIZE, robotAt } from './robot.js';
+import { BOARD, CHORUS, PASS, WALK, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
+import { HIP, foot, playing, walkAt } from './entrance.js';
+import { morphAt, robotAt } from './robot.js';
+import { dogAt } from './dog.js';
+import { satelliteAt, satelliteCanvas } from './satellite.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 
@@ -14,6 +17,15 @@ function sheep(g, q, { beat, bow, hands, side = 0, shades = false, feet, prop, s
   for (const d of [-1, 1]) dot(hx + d * 0.32, hy, 0.15, '#e3bd98', 0.07); cloud(hx, hy + 0.12, 0.2, 0.17, 8, 0.1); dot(hx + side * 0.05, hy - 0.02, 0.2, '#efc9a4', 0.23); dot(hx + side * 0.09, hy - 0.11, 0.13, '#f6d7b8', 0.1);
   if (shades) { for (const d of [-1, 1]) dot(hx + d * 0.09, hy + 0.05, 0.085, '#15110f', 0.06); } else for (const d of [-1, 1]) dot(hx + side * 0.08 + d * 0.085, hy + 0.05, 0.032, '#15110f', 0.045);
   for (const d of [-1, 1]) { dot(hx + side * 0.1 + d * 0.035, hy - 0.09, 0.014, '#15110f'); dot(w + d * 0.09, 0.77, 0.09, bow, 0.06); } if (sing) dot(hx, hy - 0.16, 0.055, '#7a1f24', 0.055 * sing);
+  prop?.(at, s); hands.forEach(([x, y], i) => limb((i ? 1 : -1) * 0.3 + w, 0.68, x, y));
+}
+
+/** 羊と同じ姿勢の、ヒューマノイドの姿 */
+function android(g, q, { beat, bow, hands, side = 0, feet, prop }) {
+  const s = q.s * 1.35, hop = 0.03 * Math.abs(Math.sin(Math.PI * beat)), w = 0.05 * Math.sin((Math.PI * beat) / 2), at = (x, y) => [q.x + x * s, q.y - (y + hop) * s], hx = w * 2 + side * 0.14;
+  const dot = (x, y, a, c, b = a) => { g.fillStyle = c; g.beginPath(); g.ellipse(...at(x, y), a * s, b * s, 0, 0, 7); g.fill(); }, limb = (x0, y0, x1, y1) => { g.strokeStyle = '#dfe7e4'; g.lineWidth = 0.13 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(...at(x0, y0)); g.lineTo(...at(x1, y1)); g.stroke(); dot(x1, y1, 0.08, '#23282c'); };
+  for (const [x, y] of feet) limb(x * 0.6, 0.1, x, y - hop); dot(0, 0.02, 0.2, '#f1f5f3', 0.13); dot(w * 0.5, 0.24, 0.13, '#23282c', 0.17); dot(w, 0.54, 0.3, '#f1f5f3', 0.27); dot(hx * 0.8, 0.84, 0.07, '#23282c', 0.1);
+  dot(hx, 1.08, 0.21, '#f1f5f3', 0.25); dot(hx + side * 0.05, 1.08, 0.165, '#050a0c', 0.14); for (const d of [-1, 1]) { dot(hx + side * 0.07 + d * 0.065, 1.1, 0.028, '#7dffd8', 0.036); dot(w + d * 0.09, 0.77, 0.09, bow, 0.06); }
   prop?.(at, s); hands.forEach(([x, y], i) => limb((i ? 1 : -1) * 0.3 + w, 0.68, x, y));
 }
 
@@ -33,6 +45,7 @@ export class Stage2D {
     // 奥の幕の色の雲
     g.globalCompositeOperation = 'lighter'; for (const [i, c] of ['60,190,70', '150,190,30', '20,170,130', '50,160,60', '130,180,40'].entries()) { const x = w * (0.5 + 0.46 * Math.sin(i * 1.9 + time * 0.13)), y = hz * (0.45 + 0.35 * Math.cos(i * 2.3 + time * 0.1)), R = Math.max(w, h) * 0.34, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, `rgba(${c},${0.26 * on})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(0, 0, w, hz + 2); } g.globalCompositeOperation = 'source-over';
     const poly = (pts, c) => { g.beginPath(); for (const [x, y, z] of pts) { const q = P(x, y, z); g.lineTo(q.x, q.y); } g.closePath(); g.fillStyle = c; g.fill(); };
+    { const o = satelliteAt(v.orbit, sets.narrow, w / h); if (o) { const W = o.size * h; this.satellite ??= satelliteCanvas(); g.save(); g.globalAlpha = o.alpha; g.translate(o.x * w, o.y * h); g.rotate(-o.turn); g.drawImage(this.satellite, -W / 2, -W / 4, W, W / 2); g.restore(); } }
     for (const s of [-1, 1]) poly([[4.3, 5.4], [8.2, 8.3], [30, 8.7], [30, 2.8], [4.3, 2.8]].map(([x, y]) => [x * s, y, -11.6]), rgb(8, 92, 44));
     poly([[-22, RISER.y, -12], [22, RISER.y, -12], [22, RISER.y, RISER.z], [-22, RISER.y, RISER.z]], rgb(24, 110, 62)); poly([[-22, RISER.y, RISER.z], [22, RISER.y, RISER.z], [22, 0, RISER.z], [-22, 0, RISER.z]], rgb(10, 66, 36)); poly([[-40, 0, RISER.z], [40, 0, RISER.z], [40, 0, 9], [-40, 0, 9]], rgb(26, 120, 70));
     const sh = RISER.y / STAIRS.n, sd = (STAIRS.front - RISER.z) / STAIRS.n; for (const s of [-1, 1]) for (let i = STAIRS.n - 1; i >= 0; i--) { const z = STAIRS.front - i * sd, a = s * STAIRS.x, b = s * (STAIRS.x + STAIRS.w), y = sh * (i + 1); poly([[a, y, z], [b, y, z], [b, y - sh, z], [a, y - sh, z]], rgb(38, 128, 78)); poly([[a, y, z], [b, y, z], [b, y - 0.06, z], [a, y - 0.06, z]], rgb(214, 255, 176)); }
@@ -49,23 +62,30 @@ export class Stage2D {
       poly([[-0.24, f + 1.01, back + 0.13], [0.09, f + 1.01, back + 0.13], [0.09, f + 1.01, back + wide - 0.13], [-0.24, f + 1.01, back + wide - 0.13]], '#f8f6ec'); beam(-0.28, x0, f + 0.84, f + 1.0, back + wide, ink);
       beam(-1.03, -0.49, f + 0.46, f + 0.57, back + wide / 2, ink); for (const x of [-1.0, -0.57]) beam(x, x + 0.05, f, f + 0.48, back + wide / 2, ink); }
     // 羊の楽団
-    const bt = calm ? 0.5 : v.beat, hop = (b) => Math.abs(Math.sin(Math.PI * b));
-    sheep(g, P(-0.98, 1.0, RING.z), { beat: bt, bow: '#ffcf4a', side: 1, feet: [[0.32, -0.42], [0.42, -0.38]], hands: [[0.66, 0.26 + 0.12 * hop(bt)], [0.7, 0.26 + 0.12 * hop(bt + 0.5)]] });
+    const metal = morphAt(v.run, sets) >= 0.5, bt = playing(S, tm, calm) ? v.beat : 0.5;
+    /** 定位置に着くまでは歩く姿、着いたら q の位置で演奏する姿を描く */
+    const player = (who, q, o) => {
+      const m = walkAt(who, S, sets, tm, calm); if (m.settle >= 1) { (metal ? android : sheep)(g, q, { ...o, beat: bt, sing: playing(S, tm, calm) || calm ? o.sing : o.sing && 0.25 }); return; }
+      const k = smooth(m.settle), a = P(m.x, m.y + HIP, m.z), across = Math.sin(m.face) * (1 - k), sw = Math.sin(m.step * Math.PI * 2) * (1 - k), mid = (u, w) => [lerp(u[0], w[0], k), lerp(u[1], w[1], k)];
+      sheep(g, { x: lerp(a.x, q.x, k), y: lerp(a.y, q.y, k), s: lerp(a.s, q.s, k) }, { ...o, beat: 0.5, sing: o.sing && 0.25, side: lerp(across, o.side ?? 0, k), feet: o.feet.map((f, i) => { const t = foot(m.step, i); return mid([(i ? 0.15 : -0.15) * (1 - Math.abs(across)) + (t.z / 1.35) * across, -0.4 + 0.13 * t.y], f); }), hands: o.prop ? o.hands : o.hands.map((h, i) => mid([(i ? 0.42 : -0.42) + (i ? 0.15 : -0.15) * sw, 0.28], h)) });
+    };
+    const hop = (b) => Math.abs(Math.sin(Math.PI * b));
+    player('piano', P(-0.98, 1.0, RING.z), { bow: '#ffcf4a', side: 1, feet: [[0.32, -0.42], [0.42, -0.38]], hands: [[0.66, 0.26 + 0.12 * hop(bt)], [0.7, 0.26 + 0.12 * hop(bt + 0.5)]] });
     const electric = (px, py, tilt, color, k, long) => (at, s) => { const [x, y] = at(px, py); g.save(); g.translate(x, y); g.rotate(-tilt); g.scale(s, -s); g.fillStyle = color; g.save(); g.scale(k, k); g.beginPath(); guitarBody(g); g.fill(); g.restore(); const bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(x - W / 2, y - H / 2, W, H); }; bar(0.075 + long / 2, 0, long, 0.08, '#e3b878'); bar(0.16 + long, 0.015, 0.2 * k, 0.13, color); for (const x of [0, -0.14]) bar(x, 0, 0.055, 0.17, '#15110f'); bar(-0.28, 0, 0.05, 0.17, '#e9efec'); g.restore(); };
-    sheep(g, P(-2.9, 0.92, RING.z), { beat: bt, bow: '#1fae4b', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.1, 0.32 + 0.1 * Math.cos(6.283 * bt)], [0.52, 0.5]], prop: electric(-0.08, 0.3, 0.34, '#12a844', 1, 0.95) });
-    sheep(g, P(3.12, 0.92, -2.0), { beat: bt, bow: '#0b6b33', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.12, 0.27 + 0.07 * hop(bt)], [0.48, 0.68]], prop: electric(-0.1, 0.28, 0.6, '#07522a', 1.12, 1.24) });
+    player('guitar', P(-2.9, 0.92, RING.z), { bow: '#1fae4b', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.1, 0.32 + 0.1 * Math.cos(6.283 * bt)], [0.52, 0.5]], prop: electric(-0.08, 0.3, 0.34, '#12a844', 1, 0.95) });
+    player('bass', P(3.12, 0.92, -2.0), { bow: '#16161a', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.12, 0.27 + 0.07 * hop(bt)], [0.48, 0.68]], prop: electric(-0.1, 0.28, 0.6, '#0a0a0c', 1.12, 1.24) });
     // コーラス。1匹ずつ、譜面台の後ろで、スタンドマイクに向かって歌う
     for (const [i, bow] of ['#ff8fb8', '#ffa53a', '#b48cff'].entries()) {
       const x = sets.chorus + (i - 1) * CHORUS.gap, w = 0.08 * Math.sin((Math.PI * bt) / 2), y = RISER.y, z = -6.6;
-      sheep(g, P(x, y + 0.62, -7.35), { beat: bt, bow, feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.35, 0.5], [0.56 - w, 0.86 + 0.12 * hop(bt / 2)]], sing: 0.3 + 0.8 * hop(bt / 2 + 0.5) });
+      player('chorus' + i, P(x, y + 0.62, -7.35), { bow, feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.35, 0.5], [0.56 - w, 0.86 + 0.12 * hop(bt / 2)]], sing: 0.3 + 0.8 * hop(bt / 2 + 0.5) });
       { const line = (a, b, r, c) => { const p = P(...a), q = P(...b); g.lineCap = 'round'; g.strokeStyle = c; g.lineWidth = r * p.s; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); }, m = x - 0.47, e = P(x, y + 1.66, -6.48);
         line([m - 0.17, y + 0.02, -6.62], [m + 0.17, y + 0.02, -6.62], 0.05, '#0b120e'); line([m, y, -6.62], [m, y + 1.5, -6.62], 0.04, '#dfe8e3'); line([m - 0.12, y + 1.46, -6.62], [x - 0.17, y + 1.6, -6.5], 0.035, '#dfe8e3'); line([x - 0.17, y + 1.6, -6.5], [x, y + 1.66, -6.48], 0.07, '#15110f'); g.fillStyle = '#e9efec'; g.beginPath(); g.arc(e.x, e.y, 0.07 * e.s, 0, 7); g.fill(); }
       const blk = '#0b120e'; poly([[x - 0.39, y + 0.77, z], [x + 0.39, y + 0.77, z], [x + 0.39, y + 1.18, z], [x - 0.39, y + 1.18, z]], blk); poly([[x - 0.025, y, z], [x + 0.025, y, z], [x + 0.025, y + 0.8, z], [x - 0.025, y + 0.8, z]], blk); poly([[x - 0.2, y, z], [x + 0.2, y, z], [x, y + 0.2, z]], blk);
     }
     // コンガ
-    { const x = sets.conga, y = RISER.y; sheep(g, P(x, y + 0.66, -7.32), { beat: bt, bow: '#e0312f', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.42, 0.5 + 0.18 * hop(bt)], [0.42, 0.5 + 0.18 * hop(bt + 0.5)]] });
+    { const x = sets.conga, y = RISER.y; player('conga', P(x, y + 0.66, -7.32), { bow: '#e0312f', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.42, 0.5 + 0.18 * hop(bt)], [0.42, 0.5 + 0.18 * hop(bt + 0.5)]] });
       for (const [d, z] of [[-0.58, -6.4], [0.57, -6.7], [0.02, -6.3]]) { poly([[-0.29, 1.15], [0.29, 1.15], [0.33, 0.85], [0.2, 0.1], [-0.2, 0.1], [-0.33, 0.85]].map(([a, b]) => [x + d + a, y + b, z]), '#8f4a1e'); poly([[-0.3, 1.14], [0.3, 1.14], [0.3, 1.24], [-0.3, 1.24]].map(([a, b]) => [x + d + a, y + b, z]), '#f2f0ea'); } }
-    const dq = P(sets.kit, RISER.y + 0.8, -7.4); sheep(g, dq, { beat: bt, bow: '#5ab8ff', shades: true, feet: [[-0.24, -0.5], [0.24, -0.5]], hands: [[-0.5, 0.62 + 0.18 * hop(bt)], [0.35, 0.5 + 0.3 * hop((bt + 1) / 2)]] });
+    const dq = P(sets.kit, RISER.y + 0.8, -7.4); player('drum', dq, { bow: '#5ab8ff', shades: true, feet: [[-0.24, -0.5], [0.24, -0.5]], hands: [[-0.5, 0.62 + 0.18 * hop(bt)], [0.35, 0.5 + 0.3 * hop((bt + 1) / 2)]] });
     { const u = dq.s, disc = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(dq.x + x * u, dq.y - y * u, a * u, b * u, 0, 0, 7); g.fill(); }, bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(dq.x + x * u, dq.y - y * u, W * u, H * u); };
       bar(-1.03, 0.9, 0.04, 1.65, '#9fb8a8'); bar(0.99, 0.95, 0.04, 1.7, '#9fb8a8'); disc(-1.01, 0.9, 0.36, 0.06, '#d9b44a'); disc(1.01, 0.96, 0.38, 0.06, '#d9b44a'); for (const [x, y, W, H] of [[-0.5, 0.54, 0.4, 0.24], [0.08, 0.54, 0.44, 0.26], [-1.1, 0.02, 0.5, 0.44], [0.64, 0.02, 0.44, 0.3]]) { bar(x, y, W, H, '#a9cbb8'); disc(x + W / 2, y, W / 2, 0.05, '#f2f0ea'); } disc(0, -0.25, 0.53, 0.53, '#7fa893'); disc(0, -0.25, 0.47, 0.47, '#f2f0ea'); }
     const dot = (q, r, i, n) => { const on = clamp(0.35 + 0.65 * lit * (0.5 + 0.5 * Math.sin(6.28 * (i / 6 - time * 0.75))) + flash * 0.5); g.globalAlpha = on; g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(q.x, q.y, Math.max(1.2, q.s * r), 0, 7); g.fill(); g.globalAlpha = 1; };
@@ -79,9 +99,16 @@ export class Stage2D {
       this.board.draw(v.B); const fw = BOARD.faceW * o.s, fh = (fw * BH) / BW; g.drawImage(this.board.canvas, o.x - fw / 2, o.y - fh / 2, fw, fh); const dim = 0.5 * (1 - lit); if (dim > 0) { g.fillStyle = `rgba(1,8,4,${dim})`; g.fillRect(o.x - fw / 2, o.y - fh / 2, fw, fh); }
       const X = BOARD.w / 2 - 0.19, Y = BOARD.h / 2 - 0.19; for (let i = 0; i < 34; i++) { const x = lerp(-X, X, i / 33); dot(P(x + sets.board.x, by + Y, BOARD.z), 0.055, i); dot(P(x + sets.board.x, by - Y, BOARD.z), 0.055, -i); } for (let i = 1; i < 17; i++) { const y = lerp(-Y, Y, i / 17); dot(P(sets.board.x - X, by + y, BOARD.z), 0.055, i); dot(P(sets.board.x + X, by + y, BOARD.z), 0.055, -i); }
     }
+    // ヒューマノイドの後を歩く4足歩行ロボット
+    const dog = dogAt(v.run, sets); if (dog) {
+      const K = WALK.SIZE, J = (p, z = 0) => P(dog.x + p[0] * K, p[1] * K, PASS.LANE + z), line = (pts, r, c, z) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = J(p, z); g.lineWidth = r * K * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c, z) => { const q = J(p, z); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * K * q.s, 0, 7); g.fill(); };
+      const leg = (l) => { const z = l.near ? 0.22 : -0.22; line([l.hip, l.knee, l.foot], 0.12, l.near ? '#f1f5f3' : '#aebbb5', z); for (const p of [l.hip, l.knee, l.foot]) disc(p, 0.065, '#23282c', z); }, at = (x, y) => [x * Math.cos(dog.pitch) - y * Math.sin(dog.pitch), dog.y + y * Math.cos(dog.pitch) + x * Math.sin(dog.pitch)];
+      dog.legs.filter((l) => !l.near).forEach(leg); line([at(-0.55, 0.1), at(-0.68, 0.38)], 0.03, '#23282c'); disc(at(-0.68, 0.38), 0.04, '#7dffd8'); line([at(-0.43, -0.05), at(0.43, -0.05)], 0.26, '#23282c'); line([at(-0.4, 0.04), at(0.4, 0.04)], 0.27, '#f1f5f3'); line([at(0.5, 0.06), at(0.68, 0.22)], 0.13, '#23282c');
+      const hx = 0.74 - 0.05 * dog.wave; disc(at(hx, 0.25), 0.16, '#f1f5f3'); disc(at(hx + 0.07 - 0.05 * dog.wave, 0.25), 0.105, '#050a0c'); for (const d of [-0.035, 0.045]) disc(at(hx + 0.08 - 0.05 * dog.wave + d, 0.265), 0.022, '#7dffd8'); dog.legs.filter((l) => l.near).forEach(leg);
+    }
     // 手前を通り過ぎるヒューマノイド
     const bot = robotAt(v.run, sets); if (bot) {
-      const J = (p) => P(bot.x0 + p[0] * SIZE, p[1] * SIZE, LANE), line = (pts, r, c) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = J(p); g.lineWidth = r * SIZE * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c) => { const q = J(p); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * SIZE * q.s, 0, 7); g.fill(); };
+      const J = (p) => P(p[0] * PASS.SIZE, p[1] * PASS.SIZE, PASS.LANE), line = (pts, r, c) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = J(p); g.lineWidth = r * PASS.SIZE * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c) => { const q = J(p); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * PASS.SIZE * q.s, 0, 7); g.fill(); };
       line([bot.neck, bot.elbow, bot.hand], 0.11, '#c3cfca'); line([bot.hip, bot.knee, bot.foot], 0.17, '#d3ddd9'); line([bot.hip, bot.neck], 0.29, '#f1f5f3'); line([bot.neck, bot.elbow, bot.hand], 0.1, '#f1f5f3'); for (const p of [bot.knee, bot.elbow, bot.hand, bot.foot]) disc(p, 0.065, '#23282c');
       disc(bot.head, 0.165, '#f1f5f3'); const eye = [bot.head[0] - Math.cos(bot.tilt) * 0.09, bot.head[1] + Math.sin(bot.tilt) * 0.09]; disc(eye, 0.09, '#050a0c'); disc(eye, 0.035, '#7dffd8');
     }

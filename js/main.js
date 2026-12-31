@@ -34,10 +34,12 @@ let list = [], at = -1, rank = null, lastTap = -1e9, nextBits = 0;
 // ドローンが最後の場面（名前）まで見せ終えた時刻
 const readyAt = () => tm.finale.signature + lap;
 /** ドローンが1周するたびに、ヒューマノイドが手前を通り過ぎる。通り始めてからのミリ秒（まだなら -1） */
-const running = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); return t < 0 ? -1 : t % (lap + tm.droneShow.morph); };
+const running = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); if (t < 0) return -1; const one = lap + tm.droneShow.morph; return t % (one * Math.ceil((Math.max(stage.sets.run.ms + 1700, stage.sets.run.end) + 300) / one)); }; // 1周が短いカードでは、全部が終わるまで次の登場を待つ
+/** ドローンが1周する間に1回、人工衛星が空を横切る。横切る進み具合 0〜1（いないときは -1） */
+const orbit = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - tm.finale.signature; if (t < 0) return -1; const one = lap + tm.droneShow.morph, k = ((t % one) / one - 0.3) / 0.62; return k <= 1 ? Math.max(-1, k) : -1; };
 const cues = [
   ['S', () => 0, () => { audio.effect('opening'); audio.cue('start'); }],
-  ['S', () => tm.start.reveal, () => audio.cue('board')],      // 題字が抜けてスタジオが現れる瞬間
+  ['S', () => tm.start.music, () => audio.cue('board')],      // 羊が全員定位置につき、演奏を始める瞬間
   ['G', () => 0, () => { audio.duck(false); }],
   ['G', () => tm.finale.gate, () => { if (!reduced) audio.effect('launch'); }],      // ドローンが飛び立つ
   ['G', () => tm.finale.music, () => audio.cue('finale')],      // ドローンが見出しを描き終えてから
@@ -49,7 +51,7 @@ const drones = new Drones(ui.drones, { reduced }), confetti = new Confetti(ui.co
 
 function view() {
   const since = (z) => (z < 0 ? -1 : clock.now - z), fixed = rank && clock.now >= rank.f;
-  return { now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length, run: running(), beat: audio.beat(clock.now), state, reduced };
+  return { now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length, run: running(), orbit: orbit(), beat: audio.beat(clock.now), state, reduced };
 }
 function stateAt({ T, S, G }) {
   if (clock.t0 < 0) return 'LOAD';
@@ -158,7 +160,7 @@ function open(next, { asPreview = false, final = false } = {}) {
   stage.board.clear(); audio.open(card.musicId); applyText(); layout();
   if (final) {
     // 編集画面から元のカードの完成画面へ戻る。途中の合図と音は繰り返さない。
-    clock.now += 9e4; clock.s0 = clock.now - 6e4; finish(clock.now - readyAt() - stage.sets.run.ms - 500); at = list.length;
+    clock.now += 9e4; clock.s0 = clock.now - 6e4; finish(clock.now - readyAt() - stage.sets.run.end - 1e3); at = list.length;
     audio.quiet = true; runCues(); audio.quiet = false;
   }
   setState(stateAt(view())); paint();

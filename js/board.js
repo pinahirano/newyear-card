@@ -78,7 +78,7 @@ export class Board {
 
   /** 1行を描く。t は、発表中の行だけがめくり始めてからのミリ秒 */
   row(i, t) {
-    const { g } = this, r = this.rows[i], y = rowY(i), now = i === this.active, gold = i === 0;
+    const { g } = this, r = this.rows[i], y = rowY(i), now = i === this.active, gold = i === 0 || i === ROWS - 1;
     g.fillStyle = '#090a12'; g.fillRect(0, y - (PITCH - CH) / 2, W, PITCH);
     if (now) { const q = g.createLinearGradient(0, 0, W, 0); q.addColorStop(0, '#ffcf4a70'); q.addColorStop(1, '#ffcf4a24'); g.fillStyle = q; g.fillRect(8, y - 3, W - 16, CH + 6); }
     // 順位。発表した行は明るくする

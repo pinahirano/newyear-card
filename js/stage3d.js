@@ -9,7 +9,9 @@ import { FOV, TAN2, BOARD, RISER, RING, STAIRS, KIT, CHORUS, CONGA, clamp, lerp,
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 import { SheepBand } from './sheep.js';
-import { Robot } from './robot3d.js';
+import { Dog, Robot } from './robot3d.js';
+import { satelliteAt, satelliteCanvas } from './satellite.js';
+import { morphAt } from './robot.js';
 import { buildPiano } from './piano.js';
 
 const TIERS = [
@@ -77,6 +79,7 @@ void main(){vec2 q=vec2(p.x*.24+p.y*.07,p.y*.20-p.x*.05);float t=time*.10;
  vec3 k=mix(vec3(.004,.10,.045),vec3(.02,.42,.14),smoothstep(.25,.75,a));k=mix(k,vec3(.40,.62,.06),smoothstep(.52,.88,b)*.75);k=mix(k,vec3(.03,.50,.42),smoothstep(.55,.9,c)*.7);k+=vec3(.55,.62,.30)*pow(smoothstep(.55,1.,a*b*2.2),2.)*.5;
  k=pow(k,vec3(1.3))*mix(.42,1.,smoothstep(16.,4.,p.y))*(.12+.72*power+.35*flash);gl_FragColor=vec4(k*dim,1.);${OUT}}` });
     const q = new THREE.Mesh(new THREE.PlaneGeometry(120, 90), m); q.position.set(0, 20, -14); q.renderOrder = -5; this.scene.add(q);
+    const t = new THREE.CanvasTexture(satelliteCanvas()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.satellite = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); this.satellite.renderOrder = -4; this.satellite.visible = false; this.scene.add(this.satellite);
   }
 
   /** 電球。at: [x, y, z, 流れの順番(0〜1), 大きさ, 色(0 金 / 1 桃 / 2 青)] */
@@ -159,8 +162,8 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
 
   buildFloor() {
     // 映り込みは、上下を反転した写しを半透明の床の下に置いて表す
-    this.robot = new Robot(); this.set.add(this.robot.group); this.mirrorSet = this.set.clone(true); this.mirrorSet.scale.y = -1; this.scene.add(this.mirrorSet);
-    const A = [], B = []; this.set.traverse((o) => A.push(o)); this.mirrorSet.traverse((o) => B.push(o)); this.pairs = [this.boardG, this.halo, this.kit, this.conga, this.chorus, ...this.band.movers, ...this.robot.movers].map((o) => [o, B[A.indexOf(o)]]);
+    this.robot = new Robot(); this.dog = new Dog(); this.set.add(this.robot.group, this.dog.group); this.mirrorSet = this.set.clone(true); this.mirrorSet.scale.y = -1; this.scene.add(this.mirrorSet);
+    const A = [], B = []; this.set.traverse((o) => A.push(o)); this.mirrorSet.traverse((o) => B.push(o)); this.pairs = [this.boardG, this.halo, this.kit, this.conga, this.chorus, ...this.band.movers, ...this.robot.movers, ...this.dog.movers].map((o) => [o, B[A.indexOf(o)]]);
     this.floor = new THREE.ShaderMaterial({ transparent: true, uniforms: { ...this.u, solid: { value: 0 } }, vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform float power,flash,solid,dim;varying vec3 w;void main(){vec2 g=abs(fract(w.xz/2.4)-.5);vec2 fw=fwidth(w.xz/2.4);float l=1.-min(smoothstep(0.,fw.x*1.4+.004,.5-g.x),smoothstep(0.,fw.y*1.4+.004,.5-g.y));
  float far=smoothstep(24.,-9.,w.z);vec3 c=mix(vec3(.02,.10,.055),vec3(.06,.34,.17),far)*(.18+.9*power+.35*flash)+vec3(.25,.55,.32)*l*.05*(.3+power);gl_FragColor=vec4(c*dim,mix(mix(.72,.50,far),1.,solid));${OUT}}` });
@@ -224,7 +227,9 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     this.rig.position.y = this.rigY + end * (this.sets.narrow ? this.sets.wide.h * 0.12 : 4);      // 最後は、ドローンの文字に重ならない高さへ上げる
     // スポットライト。順に灯り、ゆっくり首を振る
     this.beams.forEach((b, i) => { const on = S < 0 ? 0 : smooth(S - st.lights - Math.abs(i - 3.5) * 170, 0, 260); b.u.on.value = on * lerp(1, 0.6, end) * (1 + u.flash.value * 0.8); b.eye.material.opacity = on * 0.8; b.pivot.rotation.z = (i - 3.5) * -0.05 + (calm ? 0 : 0.2 * Math.sin(now * 0.00042 + i * 1.7)); b.pivot.rotation.x = 0.08 + (calm ? 0 : 0.06 * Math.sin(now * 0.0003 + i)); });
-    this.band.update(v.beat, now, calm); this.robot.update(v.run, this.sets);
+    this.band.update(v.beat, now, calm, S, this.sets, tm, morphAt(v.run, this.sets)); this.robot.update(v.run, this.sets); this.dog.update(v.run, this.sets);
+    // 幕のすぐ手前を、人工衛星がうっすらと横切る
+    { const a = this.w / this.h, o = satelliteAt(v.orbit, this.sets.narrow, a), m = this.satellite, z = -13.6, H = p.h - (z - BOARD.z) * TAN2; m.visible = !!o; if (o) { m.position.set(p.x + (o.x - 0.5) * H * a, p.y + (0.5 - o.y) * H, z); m.scale.setScalar(o.size * H); m.rotation.z = o.turn; m.material.opacity = o.alpha; } }
     if (this.smoke.visible) for (const s of this.smoke.children) { const d = s.userData; s.position.set(((d.x + now * 0.0003 * (0.5 + d.s) + 60) % 24) - 12, 0.7 + 0.2 * Math.sin(now * 0.0004 + d.s * 9), d.z); s.material.opacity = (0.05 + 0.1 * lit) * (1 - Math.pow(Math.abs(s.position.x) / 12, 3)); }
     if (this.board.draw(v.B)) this.boardTex.needsUpdate = true;
     if (this.mirrorSet.visible) for (const [a, b] of this.pairs) { b.position.copy(a.position); b.rotation.copy(a.rotation); b.scale.copy(a.scale); b.visible = a.visible; }

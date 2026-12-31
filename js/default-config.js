@@ -9,7 +9,7 @@ export default {
     "title": "Happy New Year",
     "message": "今年もよろしくお願いします",
     "musicId": "hata",
-    "newsTitle": "2026年 メッセージ",
+    "newsTitle": "New Year Message",
     "news": [
       {
         "rank": 10,
@@ -201,12 +201,17 @@ export default {
       "title": 1700,
       "reveal": 2900,
       "lights": 3000,
-      "zoom": 5400,
-      "zoomEnd": 7900,
-      "first": 8400,
+      "enter": [
+        3000,
+        8400
+      ],
+      "music": 8600,
+      "zoom": 11100,
+      "zoomEnd": 13600,
+      "first": 14100,
       "drop": [
-        3300,
-        5600
+        9000,
+        11300
       ]
     },
     "rank": {
