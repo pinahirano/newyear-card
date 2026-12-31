@@ -22,7 +22,7 @@ export class CardAudio {
   open(musicId) {
     this.stop(); this.closed = false;
     this.musicWanted = this.musicStarted = this.failed = false;
-    this.ducked = false; this.quiet = false; this.endsAt = 0;
+    this.ducked = false; this.quiet = false;
     const s = this.s;
     const t = s.enabled ? s.tracks.find((x) => x.id === musicId) : null;
     this.track = t && t.id !== 'silent' && isLocalPath(t.src) ? t : null;
@@ -112,21 +112,23 @@ export class CardAudio {
   /** いま何拍目か。曲が鳴っていればその拍、なければ1分120拍で進める */
   beat(now) {
     const t = this.track; if (!this.bgm || !t?.bpm) return now / 500;
-    const p = Math.max(0, this.ctx.currentTime - this.musicAt - t.startSec); return ((t.startSec + (p % this.loopLen) - (t.beatSec || 0)) * t.bpm) / 60;
+    return ((t.startSec + this.played() - (t.beatSec || 0)) * t.bpm) / 60;
   }
   /** ギターソロの区間（曲の solos、秒）にいる度合い 0〜1 */
   solo() {
-    const t = this.track; if (!this.bgm || !t?.solos) return 0; const p = t.startSec + (Math.max(0, this.ctx.currentTime - this.musicAt - t.startSec) % this.loopLen);
+    const t = this.track; if (!this.bgm || !t?.solos) return 0; const p = t.startSec + this.played();
     return Math.max(0, ...t.solos.map(([a, b]) => Math.min(1, Math.max(0, Math.min((p - a) / 0.35 + 0.5, (b - p) / 0.35 + 0.5)))));
   }
   /** 曲を読み込んでいる途中か */
   get pending() { return !!this.track && !!this.ctx && this.musicWanted && !this.bgm && !this.failed; }
-  /** いま流れている曲が、繰り返しの終わりまであと何秒か。曲がなければ null */
-  left() { return this.bgm ? this.loopLen - (Math.max(0, this.ctx.currentTime - this.musicAt - this.track.startSec) % this.loopLen) : null; }
-  /** 繰り返しをやめ、今回の終わりで曲を終える */
-  last() { this.endsAt = this.ctx.currentTime + this.left(); this.tune.loop = false; }
-  /** 曲の終わりに来たか。音の時計が止まっているときは null */
-  get over() { return this.endsAt && this.bgm && this.running ? this.ctx.currentTime >= this.endsAt : null; }
+  /** 曲が始まってからの秒数。曲は1回だけ流し、終わったらそこで止まる（余韻は数えない） */
+  played() { return Math.min(this.length, Math.max(0, this.ctx.currentTime - this.musicAt)); }
+  /** 曲の終わりまであと何秒か。曲がなければ null */
+  left() { return this.bgm ? this.length - this.played() : null; }
+  /** 曲が終わってからのミリ秒。終わっていなければ -1 */
+  get past() { const t = this.bgm ? this.ctx.currentTime - this.musicAt - this.length : -1; return t >= 0 ? t * 1000 : -1; }
+  /** 曲の終わりに来たか。曲がないとき、音の時計が止まっているときは null */
+  get over() { return this.bgm && this.running ? this.past >= 0 : null; }
   /** BGM の音量。曲に volume があればそれを使う */
   get level() { return (this.track?.volume ?? this.s.volume) * (this.ducked ? this.s.duck : 1); }
 
@@ -188,12 +190,13 @@ export class CardAudio {
       const src = this.ctx.createBufferSource();
       const g = this.ctx.createGain();
       src.buffer = buf;
-      if (s.loop) { src.loop = true; src.loopStart = from; src.loopEnd = track.loopSec > 0 ? Math.min(from + track.loopSec, buf.duration) : buf.duration; }
       const t = this.ctx.currentTime;
       g.gain.setValueAtTime(0, t);
       const until = this.effectsEnd(), up = t + s.fadeInMs / 1000; g.gain.linearRampToValueAtTime(until > up ? this.quietLevel : this.level, up); if (until > up) g.gain.setTargetAtTime(this.level, until, 0.35);
-      this.bgm = g; this.tune = src; this.musicAt = t - from; this.loopLen = (src.loopEnd || buf.duration) - from;
-      src.connect(g).connect(this.master);
+      this.bgm = g; this.musicAt = t; this.length = track.endSec > 0 ? Math.min(track.endSec, buf.duration) - from : buf.duration - from;
+      // fadeSec: 終わりに向けて小さくしていく秒数（繰り返し用に作った曲を、自然に終わらせる）
+      const out = this.ctx.createGain(), stop = t + this.length; if (track.fadeSec) { out.gain.setValueAtTime(1, stop - track.fadeSec); out.gain.linearRampToValueAtTime(0, stop); }
+      src.connect(g).connect(out).connect(this.master);
       src.start(0, from);
       this.musicStarted = true;
       this.keep({ src, g });

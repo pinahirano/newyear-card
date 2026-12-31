@@ -1,5 +1,6 @@
 // 全体の進行。時計を1つだけ持ち、状態と経過ミリ秒からすべての見た目を決める。
 import { loadConfig, fill, cellsOf, withName } from './config.js';
+import { FETE } from './fete.js';
 import { cardId, fetchCard } from './share.js';
 import { CardAudio } from './audio.js';
 import { Editor } from './editor.js';
@@ -13,7 +14,7 @@ import { closeUp } from './closing.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
-const ui = Object.fromEntries(['app', 'stage', 'drones', 'intro', 'introLine', 'confetti', 'opening', 'startBtn', 'tapNext', 'skipBtn', 'when', 'live', 'title', 'message', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'drumBtn', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(['app', 'stage', 'drones', 'intro', 'introLine', 'confetti', 'opening', 'startBtn', 'tapNext', 'when', 'live', 'title', 'message', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'drumBtn', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
 
 const config = await loadConfig();
 const tm = config.timingMs;
@@ -34,33 +35,27 @@ let state = 'LOAD', fired = new Set(), stage = null, manual = false, last = 0, u
 let list = [], at = -1, rank = null, lastTap = -1e9, nextBits = 0;
 // ドローンが最後の場面（名前）まで見せ終えた時刻
 const readyAt = () => tm.finale.signature + lap;
-/** ドローンが1周するたびに、ヒューマノイドが手前を通り過ぎる。通り始めてからのミリ秒（まだなら -1） */
+/** ロボットの登場から、羊の変身が終わるまでの長さ */
 const demo = () => Math.max(stage.sets.run.out + 3400, stage.sets.run.end) + 100;
-const SHOWS = 2;      // ロボットが登場する回数
-/** 登場の間隔。1周が短いカードでは、全部が終わるまで次の登場を待つ */
-const interval = () => {
-  const one = lap + tm.droneShow.morph, wide = one * Math.ceil(demo() / one);
-  return end?.room > demo() ? Math.min(wide, end.room) : wide;      // 曲の終わりまでに2回目が収まるように、間を詰める
-};
-const running = () => {
-  const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); if (t < 0) return -1;
-  const every = interval(), run = t % every; if (t >= every * SHOWS) return -1;
-  return end && t >= every && clock.now - run + demo() > end.at + 50 ? -1 : run;      // 音楽が終わるまでに演技が終わらないときは、もう登場しない
-};
-/* 締めくくり。ロボットの演技が終わったあと、曲の終わりで演奏を止め、羊が立ち上がって前へ並ぶ。その間にドローンは見出しまで進んで止まる。羊はあいさつして退場する */
+/** ドローンが1周したら、ロケットが来てロボットが演技をする。現れてからのミリ秒（いないときは -1） */
+const running = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); return t >= 0 && t < demo() ? t : -1; };      // 登場は1回だけ
+/** 門松が現れる時刻。ドローンの周の切れ目に合わせる。曲がその前に終わるカードでは、着陸と花火を見せられるように早める。一度現れたら動かさない */
+let feteAt = -1;
+function feteFrom() {
+  if (feteAt >= 0) return feteAt; if (clock.g0 < 0 || !lap) return Infinity;
+  const base = clock.g0 + readyAt(), one = lap + tm.droneShow.morph, first = reduced ? 0 : demo(), at = base + Math.max(first, Math.min(one * Math.ceil(demo() / one), end ? end.at - base - FETE.show : Infinity)); if (clock.now >= at) feteAt = at; return at;
+}
+/** 門松が現れてからのミリ秒（まだなら -1） */
+const feting = () => { const t = clock.now - feteFrom(); return t >= 0 ? t : -1; };
+/* 締めくくり。ロボットの演技と門松の場面が終わったあと、曲の終わりで演奏を止め、羊が立ち上がって前へ並ぶ。その間にドローンは見出しまで進んで止まる。羊はあいさつして退場する */
 // end: 終わりの予定 { at: 音楽が終わる時刻, beat: 止まったときの拍, legs: ドローンが見出しへ進む予定, bow: 羊が立ち上がる時刻 }
 let end = null;
 function runEnd() {
   if (clock.g0 < 0 || clock.e0 >= 0 || !lap || clock.now < clock.g0 + readyAt()) return;
-  const first = clock.g0 + readyAt() + (reduced ? 0 : demo()), all = first + (reduced ? 0 : interval() * (SHOWS - 1));
-  if (!end) {
-    if (audio.pending) return; const left = audio.left();
-    if (left === null) end = { at: Math.max(clock.now, all) + 500 };
-    // 短い曲は2回目の演技が終わるまで待つ。長い曲は、次の終わりまでが長いので、1回目が終わっていれば止める
-    else if (left > 0.1 && clock.now + left * 1000 >= (audio.loopLen < 90 ? all : first)) { audio.last(); end = { at: clock.now + left * 1000 }; end.room = end.at - first; } else return;
-  }
-  if (!(audio.over ?? clock.now >= end.at)) return;
-  clock.e0 = clock.now; const b = audio.beat(clock.now), run = running(), home = drones.homeward(clock.now - clock.g0, tm); Object.assign(end, { beat: b, legs: home.legs, bow: clock.now + (run >= 0 ? Math.max(0, demo() - run) : 0) + 500 });
+  if (!end) { if (audio.pending) return; end = { at: clock.now + (audio.left() ?? 0) * 1000 }; }
+  const done = feteFrom() + FETE.show;
+  if (clock.now < done || !(audio.over ?? clock.now >= end.at)) return;      // 曲が先に終わったら、ロボットの演技と花火を見せるまで待つ
+  clock.e0 = clock.now; const home = drones.homeward(clock.now - clock.g0, tm); Object.assign(end, { beat: audio.beat(clock.now), legs: home.legs, bow: clock.now + 500 });
   // 羊が並び終えるまでに見出しへ着く。場面が多いカードでは、その分だけ速く進める
   end.rate = Math.max(1, home.ms / (end.bow - clock.now + stage.sets.closing.lined)); end.home = home.ms / end.rate;
 }
@@ -82,8 +77,8 @@ const drones = new Drones(ui.drones, { reduced }), confetti = new Confetti(ui.co
 
 function view() {
   const since = (z) => (z < 0 ? -1 : clock.now - z), fixed = rank && clock.now >= rank.f;
-  const E = since(clock.e0), O = E < 0 || reduced ? -1 : clock.now - end.bow, hush = E < 0 ? 0 : smooth(E, 0, 450), beat = E < 0 ? audio.beat(clock.now) : end.beat + (Math.floor(end.beat) + 0.5 - end.beat) * hush;
-  return { E, O, hush, near: O >= 0 ? closeUp(O, stage.sets) : 0, D: clock.g0 < 0 ? -1 : flying(clock.now - clock.g0), now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length, run: running(), orbit: orbit(), beat, solo: E < 0 ? audio.solo() : 0, state, reduced };
+  const E = since(clock.e0), O = E < 0 || reduced ? -1 : clock.now - end.bow, hush = smooth(Math.max(E, audio.past), 0, 450), raw = E < 0 ? audio.beat(clock.now) : end.beat, beat = raw + (Math.floor(raw) + 0.5 - raw) * hush;
+  return { E, O, hush, near: O >= 0 ? closeUp(O, stage.sets) : 0, D: clock.g0 < 0 ? -1 : flying(clock.now - clock.g0), now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length, run: running(), fete: feting(), feteStop: O >= 0 ? clock.now - feteFrom() - O + stage.sets.closing.ms - 1200 : Infinity, orbit: orbit(), beat, solo: E < 0 ? audio.solo() : 0, state, reduced };
 }
 function stateAt({ T, S, G }) {
   if (clock.t0 < 0) return 'LOAD';
@@ -96,9 +91,9 @@ function setState(next) {
   state = next; document.body.dataset.state = next;
   const show = next === 'FLIP' || next === 'HOLD';
   if (next !== 'WAIT_START') closeLang();
-  ui.startBtn.hidden = next !== 'WAIT_START'; ui.tapNext.hidden = !show; ui.skipBtn.hidden = !(show || next === 'ZOOM');
+  ui.startBtn.hidden = next !== 'WAIT_START'; ui.tapNext.hidden = !show;
   ui.drumBtn.hidden = !(next === 'GREETING' || next === 'FINAL') || !config.sharing.enabled;
-  if (usedKeyboard && !ui.app.inert && (next === 'WAIT_START' || (show && document.activeElement !== ui.skipBtn && document.activeElement !== ui.tapNext))) (show ? ui.tapNext : ui.startBtn).focus({ preventScroll: true });
+  if (usedKeyboard && !ui.app.inert && (next === 'WAIT_START' || (show && document.activeElement !== ui.tapNext))) (show ? ui.tapNext : ui.startBtn).focus({ preventScroll: true });
 }
 
 /* ---------- 発表 ---------- */
@@ -142,14 +137,7 @@ function tapNext(e) {
   if (clock.now < rank.f) { const hold = rank.e - rank.f; stage.board.finish(); rank.s = clock.now - stage.board.fix; rank.f = clock.now; rank.e = clock.now + hold; } else rank.e = clock.now;
   step(0);
 }
-function skipAll() {
-  if (clock.s0 < 0 || clock.g0 >= 0) return;
-  audio.unlock(); audio.cue('board'); confetti.clear(); nextBits = 0;
-  if (list.length) { at = list.length - 1; const it = list[at]; rank = { item: it, s: clock.now - 1e6, f: clock.now - 1e5, e: clock.now, told: true }; stage.board.show(list); }
-  // 照明とズームが途中なら、終わったところまで進める
-  clock.s0 = Math.min(clock.s0, clock.now - tm.start.first); finish(clock.now); step(0);
-}
-ui.startBtn.addEventListener('click', tapStart); ui.tapNext.addEventListener('click', tapNext); ui.skipBtn.addEventListener('click', skipAll);
+ui.startBtn.addEventListener('click', tapStart); ui.tapNext.addEventListener('click', tapNext);
 addEventListener('keydown', () => { usedKeyboard = true; }, true);
 addEventListener('pointerdown', (e) => { usedKeyboard = false; pointer = e.pointerType; if (!e.target.closest?.('#lang')) closeLang(); }, true);
 
@@ -186,13 +174,13 @@ function runCues() {
 function open(next, { asPreview = false, final = false } = {}) {
   card = next; preview = asPreview;
   list = card.news.filter((n) => n.headline).map((n) => ({ ...n, headline: say(n.headline) })).reverse(); at = -1; rank = null;
-  Object.assign(clock, { t0: clock.now, s0: -1, g0: -1, e0: -1 }); end = null;
+  Object.assign(clock, { t0: clock.now, s0: -1, g0: -1, e0: -1 }); end = null; feteAt = -1;
   fired = new Set(); state = ''; delete document.body.dataset.greet; confetti.clear(); nextBits = 0; ui.live.textContent = '';
   ui.signatureText.hidden = true; ui.previewBack.hidden = !preview;
   stage.board.clear(); audio.open(card.musicId); applyText(); layout();
   if (final) {
     // 編集画面から元のカードの完成画面へ戻る。途中の合図と音は繰り返さない。
-    clock.now += 9e4; clock.s0 = clock.now - 6e4; finish(clock.now - readyAt() - stage.sets.run.end - 1e3); at = list.length;
+    clock.now += 9e4; clock.s0 = clock.now - 6e4; finish(clock.now - readyAt() - demo()); at = list.length;
     audio.quiet = true; runCues(); audio.quiet = false;
   }
   setState(stateAt(view())); paint();
@@ -207,11 +195,11 @@ const toName = (key) => { const c = copy(); return card.recipient ? fill(c[key],
 function applyText() {
   const c = copy(), v = names(), set = (el, t) => { el.textContent = t; };
   document.documentElement.lang = locale; document.title = fill(c.pageTitle, v);
-  set(ui.introLine, card.introLine); set(ui.startBtn, c.startButton); set(ui.skipBtn, c.skipButton); ui.tapNext.setAttribute('aria-label', c.nextAction);
+  set(ui.introLine, card.introLine); set(ui.startBtn, c.startButton); ui.tapNext.setAttribute('aria-label', c.nextAction);
   set(ui.message, say(card.message)); set(ui.title, card.title); set(ui.signatureText, fill(c.signature, v));
   set(ui.previewBack, c.back); ui.drumBtn.setAttribute('aria-label', c.openForm);
-  // 地球のボタン: 言葉が1つだけなら、入力フォームを開く。2つ以上なら、言葉を選ぶ
-  const many = Object.keys(config.copy).length > 1, form = !many && config.sharing.enabled; ui.langBtn.disabled = !many && !form; if (form) ui.langBtn.title = c.openForm; else ui.langBtn.removeAttribute('title');
+  // 地球のボタン: 言葉が1つだけなら、入力フォームを開く（共有リンクで届いたカードには出さない）。2つ以上なら、言葉を選ぶ
+  const many = Object.keys(config.copy).length > 1, form = !many && config.sharing.enabled && !cardId(location.hash); ui.langBtn.disabled = ui.langBtn.hidden = !many && !form; if (form) ui.langBtn.title = c.openForm; else ui.langBtn.removeAttribute('title');
   for (const a of ['aria-haspopup', 'aria-expanded']) if (many) ui.langBtn.setAttribute(a, a === 'aria-haspopup' ? 'true' : String(!ui.langMenu.hidden)); else ui.langBtn.removeAttribute(a);
   if (many || form) { ui.langBtn.setAttribute('aria-label', many ? c.language : c.openForm); ui.langBtn.removeAttribute('aria-hidden'); } else ui.langBtn.setAttribute('aria-hidden', 'true');
   ui.langMenu.replaceChildren(...Object.entries(config.copy).map(([id, d]) => {

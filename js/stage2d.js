@@ -4,6 +4,7 @@ import { HIP, foot, playing, walkAt } from './entrance.js';
 import { morphAt, robotAt } from './robot.js';
 import { dogAt } from './dog.js';
 import { ROCKET, girth, rocketAt } from './rocket.js';
+import { FIRE_Z, FUJI, PINE, fujiAt, fujiCanvas, fujiSpot, pineAt, pines, sparks } from './fete.js';
 import { parade } from './parade.js';
 import { fillAt, soloAt } from './solo.js';
 import { closingAt } from './closing.js';
@@ -34,6 +35,15 @@ function android(g, q, { beat, bow, hands, side = 0, feet, prop }) {
   prop?.(at, s); hands.forEach(([x, y], i) => limb((i ? 1 : -1) * 0.3 + w, 0.68, x, y));
 }
 
+/** 門松1つ。原点は底の中央。k は1単位あたりの px */
+function kadomatsu(g, k, flip) {
+  const { R, H, bamboo } = PINE, poly = (pts, c) => { g.beginPath(); for (const [x, y] of pts) g.lineTo(x * k, -y * k); g.closePath(); g.fillStyle = c; g.fill(); }, oval = (x, y, a, b, c) => { g.beginPath(); g.ellipse(x * k, -y * k, a * k, b * k, 0, 0, 7); g.fillStyle = c; g.fill(); };
+  for (const [bx, , r, h] of bamboo) { const x = bx * flip, q = g.createLinearGradient((x - r) * k, 0, (x + r) * k, 0); q.addColorStop(0, '#3c7d26'); q.addColorStop(0.4, '#86cf5a'); q.addColorStop(1, '#357322'); poly([[x - r, H * 0.8], [x + r, H * 0.8], [x + r, h], [x - r, h]], q); for (let y = H + 0.42; y < h - r * 1.75 - 0.12; y += 0.62) poly([[x - r, y - 0.02], [x + r, y - 0.02], [x + r, y + 0.03], [x - r, y + 0.03]], '#d5e6a4'); oval(x, h, r, r * 1.75, '#fbf3cf'); oval(x, h, r * 0.6, r * 1.05, '#b99e5c'); }
+  const w = g.createLinearGradient(-R * k, 0, R * k, 0); w.addColorStop(0, '#a98440'); w.addColorStop(0.4, '#e9c97c'); w.addColorStop(1, '#a07a38'); poly([[-R, 0], [R, 0], [R * 0.94, H], [-R * 0.94, H]], w); for (const y of [0.2, 0.27, 0.5, 0.57, 0.8]) poly([[-R, y - 0.025], [R, y - 0.025], [R, y + 0.025], [-R, y + 0.025]], '#f7ebc4');
+  g.lineWidth = Math.max(1, 0.022 * k); for (const [i, [x, y, a, n]] of [[-0.42, H + 0.02, 2.5, 13], [0, H + 0.02, 1.57, 13], [0.42, H + 0.02, 0.64, 13], [-0.34, 1.4, 2.3, 11], [0.36, 1.3, 0.9, 11]].entries()) { g.strokeStyle = i % 2 ? '#2f9a49' : '#1f7a35'; g.beginPath(); for (let j = 0; j < n; j++) { const t = a + (j / (n - 1) - 0.5) * 2.3, L = 0.46 + 0.1 * (j % 3); g.moveTo(x * flip * k, -y * k); g.lineTo((x + Math.cos(t) * L) * flip * k, -(y + Math.sin(t) * L) * k); } g.stroke(); }
+  for (let i = 0; i < 11; i++) oval(flip * (0.36 + 0.15 * Math.cos(i * 2.4) * Math.sqrt(i / 11)), H + 0.3 + 0.19 * Math.sin(i * 2.4) * Math.sqrt(i / 11), 0.05, 0.05, '#e4242f'); for (const [x, y, c] of [[-0.42, 1.2, '#fff7f2'], [-0.16, 1.1, '#e4242f'], [-0.32, 1.42, '#e4242f']]) { for (let i = 0; i < 5; i++) oval(flip * x + Math.cos(i * 1.257) * 0.06, y + Math.sin(i * 1.257) * 0.06, 0.05, 0.05, c); oval(flip * x, y, 0.03, 0.03, '#e6b53e'); }
+}
+
 export class Stage2D {
   constructor(canvas, config, { reduced }) { this.c = canvas; this.g = canvas.getContext('2d'); this.tm = config.timingMs; this.style = config.style; this.reduced = reduced; this.board = new Board(config.style); this.board.setScale(0.7); }
   async prepare() {}
@@ -51,6 +61,12 @@ export class Stage2D {
     g.globalCompositeOperation = 'lighter'; for (const [i, c] of ['60,190,70', '150,190,30', '20,170,130', '50,160,60', '130,180,40'].entries()) { const x = w * (0.5 + 0.46 * Math.sin(i * 1.9 + time * 0.13)), y = hz * (0.45 + 0.35 * Math.cos(i * 2.3 + time * 0.1)), R = Math.max(w, h) * 0.34, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, `rgba(${c},${0.26 * on})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(0, 0, w, hz + 2); } g.globalCompositeOperation = 'source-over';
     const poly = (pts, c) => { g.beginPath(); for (const [x, y, z] of pts) { const q = P(x, y, z); g.lineTo(q.x, q.y); } g.closePath(); g.fillStyle = c; g.fill(); };
     { const o = satelliteAt(v.orbit, sets.narrow, w / h); if (o) { const W = o.size * h; this.satellite ??= satelliteCanvas(); g.save(); g.globalAlpha = o.alpha; g.translate(o.x * w, o.y * h); g.rotate(-o.turn); g.drawImage(this.satellite, -W / 2, -W / 4, W, W / 2); g.restore(); } }
+    // 花火、富士山（山を後に描き、花火が後ろから上がるように見せる）
+    const peak = fujiAt(v.fete, calm); if (peak > 0) {
+      g.fillStyle = `rgba(2,16,12,${0.45 * peak})`; g.fillRect(0, 0, w, hz + 2);
+      if (!calm) { g.globalCompositeOperation = 'lighter'; sparks(v.fete, v.feteStop, sets.narrow, (x, y, s, c, a) => { if (a < 0.02) return; const q = P(x, y, FIRE_Z); g.globalAlpha = a; g.fillStyle = `rgb(${c})`; g.beginPath(); g.arc(q.x, q.y, Math.max(0.8, s * 0.2 * q.s), 0, 7); g.fill(); }); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+      const o = fujiSpot(sets), q = P(o.x, o.y - 0.9 * (1 - peak), o.z), W = o.w * q.s, H = (o.h / FUJI.part) * q.s; g.globalAlpha = peak; g.drawImage(this.fuji ??= fujiCanvas(), q.x - W / 2, q.y - H, W, H); g.globalAlpha = 1;
+    }
     const open = G < 0 ? 0 : smooth(G, fi.gate - 250, fi.gate + 500) * lerp(1, 0.1, smooth(G, fi.signature, fi.signature + 2500));
     { const m = this.pad = launchPad(p, w, h, sets), R = 6 * m.s; if (open) { const q = g.createRadialGradient(m.x, m.edge, 0, m.x, m.edge, R); q.addColorStop(0, `rgba(200,255,170,${0.55 * open})`); q.addColorStop(1, 'rgba(120,255,120,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = q; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; } }
     for (const s of [-1, 1]) poly(WALL.line.map(([x, y]) => [x * s, wallY(y, sets.narrow), WALL.z]), rgb(8, 92, 44));
@@ -84,6 +100,12 @@ export class Stage2D {
       const d = DOOR * r.door; shape([[-DOOR - 0.03, 0], [-DOOR + 0.03, 0], [-DOOR + 0.03, DOOR_H], [-DOOR - 0.03, DOOR_H]], '#7dffd8'); shape([[DOOR - 0.03, 0], [DOOR + 0.03, 0], [DOOR + 0.03, DOOR_H], [DOOR - 0.03, DOOR_H]], '#7dffd8'); shape([[-0.012, 0], [0.012, 0], [0.012, DOOR_H], [-0.012, DOOR_H]], '#8fa399'); if (d > 0) shape([[-d, 0], [d, 0], [d, DOOR_H], [-d, DOOR_H]], '#124a30');
       g.restore(); if (r.dust > 0 && r.dust < 1) { const e = 1 - (1 - r.dust) ** 2; for (let i = 0; i < 10; i++) { const a = i * 2.399; soft(ground.x + Math.cos(a) * (0.9 + 2.5 * e) * k, ground.y - (0.2 + 0.5 * e) * k + Math.sin(a) * 0.3 * k, (0.6 + 1.1 * e) * k, '223,242,230', 0.4 * Math.min(1, r.dust / 0.12) * (1 - r.dust)); } }
     } }
+    // 門松
+    pines(sets).forEach((o, i) => { const r = pineAt(v.fete, i, sets, calm); if (!r) return; const q = P(o.x, RISER.y + r.y, o.z), f0 = P(o.x, RISER.y, o.z), k = q.s * o.k, soft = (x, y, rad, c, a) => { const e = g.createRadialGradient(x, y, 0, x, y, rad); e.addColorStop(0, `rgba(${c},${a})`); e.addColorStop(1, `rgba(${c},0)`); g.fillStyle = e; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); };
+      g.save(); g.beginPath(); g.rect(0, 0, w, f0.y + 0.1 * k); g.clip(); g.translate(q.x, q.y); g.rotate(-r.sway);
+      if (r.flame > 0.01) { const f = r.flame * (1 + 0.12 * Math.sin(v.fete / 23 + i)), cone = (a, L, c) => { g.beginPath(); g.moveTo(-a * k, 0); g.lineTo(a * k, 0); g.lineTo(0, L * f * k); g.closePath(); g.fillStyle = c; g.fill(); }; g.globalCompositeOperation = 'lighter'; soft(0, 0.3 * k, 1.5 * k, '255,190,100', 0.7 * r.flame); cone(0.42, 2.1, 'rgba(255,154,46,.75)'); cone(0.24, 1.3, 'rgba(255,243,176,.9)'); g.globalCompositeOperation = 'source-over'; }
+      kadomatsu(g, k, i ? -1 : 1); g.restore();
+      if (r.dust > 0 && r.dust < 1) { const e = 1 - (1 - r.dust) ** 2; for (let j = 0; j < 8; j++) { const a = j * 2.399; soft(f0.x + Math.cos(a) * (0.6 + 1.7 * e) * k, f0.y - (0.15 + 0.4 * e) * k + Math.sin(a) * 0.2 * k, (0.45 + 0.8 * e) * k, '223,242,230', 0.4 * Math.min(1, r.dust / 0.12) * (1 - r.dust)); } } });
     const metal = morphAt(v.run, sets) >= 0.5, bt = playing(S, tm, calm) ? v.beat : 0.5, dt = playing(S, tm, calm, 'drum') ? v.beat : 0.5;
     /** 定位置に着くまでは歩く姿、着いたら q の位置で演奏する姿を描く */
     const later = [], player = (who, q, o) => {

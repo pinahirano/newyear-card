@@ -99,7 +99,6 @@ export default {
       "invalidLink": "カードの情報を読み取れないため、標準のカードを表示します。",
       "startButton": "スタート ▶",
       "nextAction": "次へ進む",
-      "skipButton": "最後へ ▶▶",
       "rankRead": "第{rank}位、{headline}。{date}。",
       "newsHeading": "メッセージ",
       "newsProgress": "10行中{count}行 入力済み",
@@ -127,7 +126,6 @@ export default {
     "volume": 0.4,
     "duck": 0.4,
     "duckEffects": 0.25,
-    "loop": true,
     "fadeInMs": 150,
     "fadeOutMs": 450,
     "tracks": [
@@ -138,7 +136,7 @@ export default {
         },
         "src": "./audio/hata-short.m4a",
         "startSec": 0,
-        "loopSec": 151.36,
+        "endSec": 151.36,
         "volume": 0.78,
         "bpm": 170,
         "beatSec": 0.121,
@@ -156,7 +154,8 @@ export default {
         },
         "src": "./audio/studio.m4a",
         "startSec": 0,
-        "loopSec": 58.18182,
+        "endSec": 58.18182,
+        "fadeSec": 3,
         "bpm": 132,
         "beatSec": 0
       },
@@ -166,8 +165,7 @@ export default {
           "ja": "音楽なし"
         },
         "src": null,
-        "startSec": 0,
-        "loopSec": 0
+        "startSec": 0
       }
     ],
     "flapVolume": 0.5,

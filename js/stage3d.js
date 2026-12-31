@@ -10,6 +10,7 @@ import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 import { SheepBand } from './sheep.js';
 import { Dog, Robot, Rocket } from './robot3d.js';
+import { Fete } from './fete3d.js';
 import { parade } from './parade.js';
 import { satelliteAt, satelliteCanvas } from './satellite.js';
 import { morphAt } from './robot.js';
@@ -170,6 +171,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
   buildFloor() {
     // 映り込みは、上下を反転した写しを半透明の床の下に置いて表す
     this.robot = new Robot(); this.dog = new Dog(); this.rocket = new Rocket(this.glow); this.set.add(this.robot.group, this.dog.group, this.rocket.group, this.rocket.smoke); this.mirrorSet = this.set.clone(true); this.mirrorSet.scale.y = -1; this.scene.add(this.mirrorSet);
+    this.fete = new Fete(this.glow); this.scene.add(this.fete.group);      // 奥の段だけに出るので、床には映さない
     const A = [], B = []; this.set.traverse((o) => A.push(o)); this.mirrorSet.traverse((o) => B.push(o)); this.pairs = [this.wallG, ...this.marks, this.boardG, this.halo, this.kit, this.conga, this.chorus, ...this.band.movers, ...this.robot.movers, ...this.dog.movers].map((o) => [o, B[A.indexOf(o)]]);
     this.floor = new THREE.ShaderMaterial({ transparent: true, uniforms: { ...this.u, solid: { value: 0 } }, vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform float power,flash,solid,dim;varying vec3 w;void main(){vec2 g=abs(fract(w.xz/2.4)-.5);vec2 fw=fwidth(w.xz/2.4);float l=1.-min(smoothstep(0.,fw.x*1.4+.004,.5-g.x),smoothstep(0.,fw.y*1.4+.004,.5-g.y));
@@ -236,6 +238,8 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     // スポットライト。順に灯り、ゆっくり首を振る
     this.beams.forEach((b, i) => { const on = S < 0 ? 0 : smooth(S - st.lights - Math.abs(i - 3.5) * 170, 0, 260); b.u.on.value = on * lerp(1, 0.6, end) * (1 + u.flash.value * 0.8); b.eye.material.opacity = on * 0.8; b.pivot.rotation.z = (i - 3.5) * -0.05 + (calm ? 0 : 0.2 * Math.sin(now * 0.00042 + i * 1.7)); b.pivot.rotation.x = 0.08 + (calm ? 0 : 0.06 * Math.sin(now * 0.0003 + i)); });
     this.band.update(v.beat, now, calm, S, this.sets, tm, morphAt(v.run, this.sets), v.solo, v.hush, v.O); this.robot.update(v.run, this.sets); this.dog.update(v.run, this.sets); this.rocket.update(v.run, this.sets);
+    // 門松、富士山、花火。山が浮かぶと幕を暗くする
+    this.wall.uniforms.dim.value *= lerp(1, 0.6, this.fete.update(v.fete, v.feteStop, this.sets, calm, u.px.value));
     // 幕のすぐ手前を、人工衛星がうっすらと横切る
     { const a = this.w / this.h, o = satelliteAt(v.orbit, this.sets.narrow, a), m = this.satellite, z = -13.6, H = p.h - (z - BOARD.z) * TAN2; m.visible = !!o; if (o) { m.position.set(p.x + (o.x - 0.5) * H * a, p.y + (0.5 - o.y) * H, z); m.scale.setScalar(o.size * H); m.rotation.z = o.turn; m.material.opacity = o.alpha; } }
     if (this.smoke.visible) for (const s of this.smoke.children) { const d = s.userData; s.position.set(((d.x + now * 0.0003 * (0.5 + d.s) + 60) % 24) - 12, 0.7 + 0.2 * Math.sin(now * 0.0004 + d.s * 9), d.z); s.material.opacity = (0.05 + 0.1 * lit) * (1 - Math.pow(Math.abs(s.position.x) / 12, 3)); }
