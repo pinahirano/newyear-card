@@ -48,7 +48,7 @@ const showPanel = () => config.sharing.enabled;
 
 function view() {
   const since = (z) => (z < 0 ? -1 : clock.now - z), fixed = rank && clock.now >= rank.f;
-  return { now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, done: rank ? (fixed ? 11 - rank.item.rank : 10 - rank.item.rank) : 0, skipZoom: !list.length, state, reduced };
+  return { now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, done: rank ? (fixed ? 11 - rank.item.rank : 10 - rank.item.rank) : 0, skipZoom: !list.length, beat: audio.beat(clock.now), state, reduced };
 }
 function stateAt({ T, S, G }) {
   if (clock.t0 < 0) return 'LOAD';

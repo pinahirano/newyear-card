@@ -160,7 +160,9 @@ export default {
         "src": "./audio/hata.m4a",
         "startSec": 0,
         "loopSec": 216.3,
-        "volume": 0.78
+        "volume": 0.78,
+        "bpm": 170,
+        "beatSec": 0.121
       },
       {
         "id": "studio",
@@ -169,7 +171,9 @@ export default {
         },
         "src": "./audio/studio.m4a",
         "startSec": 0,
-        "loopSec": 58.18182
+        "loopSec": 58.18182,
+        "bpm": 132,
+        "beatSec": 0
       },
       {
         "id": "silent",

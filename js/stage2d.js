@@ -3,6 +3,19 @@ import { BOARD, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, ca
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 
+/** 簡易表示の羊。q は腰の位置と、1単位あたりの px。hands は腰からの位置（単位）で、手前に描く */
+function sheep(g, q, { beat, bow, hands, side = 0, shades = false, feet, prop }) {
+  const s = q.s * 1.35, hop = 0.03 * Math.abs(Math.sin(Math.PI * beat)), w = 0.05 * Math.sin((Math.PI * beat) / 2), at = (x, y) => [q.x + x * s, q.y - (y + hop) * s];
+  const dot = (x, y, a, c, b = a) => { g.fillStyle = c; g.beginPath(); g.ellipse(...at(x, y), a * s, b * s, 0, 0, 7); g.fill(); }, limb = (x0, y0, x1, y1) => { g.strokeStyle = '#e3bd98'; g.lineWidth = 0.14 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(...at(x0, y0)); g.lineTo(...at(x1, y1)); g.stroke(); dot(x1, y1, 0.09, '#3b2a22'); };
+  for (const [x, y] of feet) limb(x * 0.6, 0.1, x, y - hop);
+  const cloud = (x, y, a, b, n, k) => { for (let i = 0; i < n; i++) { const t = (i / n) * 6.283; dot(x + Math.cos(t) * a, y + Math.sin(t) * b, k, '#dfe9dc'); } dot(x, y, a + k * 0.5, '#fbfbf2', b + k * 0.5); };
+  cloud(w, 0.42, 0.33, 0.38, 11, 0.15); const hx = w * 2 + side * 0.14, hy = 1.06;
+  for (const d of [-1, 1]) dot(hx + d * 0.32, hy, 0.15, '#e3bd98', 0.07); cloud(hx, hy + 0.12, 0.2, 0.17, 8, 0.1); dot(hx + side * 0.05, hy - 0.02, 0.2, '#efc9a4', 0.23); dot(hx + side * 0.09, hy - 0.11, 0.13, '#f6d7b8', 0.1);
+  if (shades) { for (const d of [-1, 1]) dot(hx + d * 0.09, hy + 0.05, 0.085, '#15110f', 0.06); } else for (const d of [-1, 1]) dot(hx + side * 0.08 + d * 0.085, hy + 0.05, 0.032, '#15110f', 0.045);
+  for (const d of [-1, 1]) { dot(hx + side * 0.1 + d * 0.035, hy - 0.09, 0.014, '#15110f'); dot(w + d * 0.09, 0.77, 0.09, bow, 0.06); }
+  prop?.(at, s); hands.forEach(([x, y], i) => limb((i ? 1 : -1) * 0.3 + w, 0.68, x, y));
+}
+
 export class Stage2D {
   constructor(canvas, config, { reduced }) { this.c = canvas; this.g = canvas.getContext('2d'); this.tm = config.timingMs; this.style = config.style; this.reduced = reduced; this.board = new Board(config.style); this.board.setScale(0.7); this.mouth = { x: 0, y: 0 }; }
   async prepare() {}
@@ -26,6 +39,14 @@ export class Stage2D {
     const low = ring(1, true).slice(24), up = ring(1).slice(24).reverse(); poly([...low, ...up], '#020b06'); poly(ring(1), open ? `rgb(${lerp(130, 235, open) | 0},255,${lerp(110, 200, open) | 0})` : rgb(120, 225, 110)); poly(ring(RING.inner), rgb(14, 74, 42));
     // グランドピアノの影絵
     const pz = RING.z, pb = '#040806'; poly([[0.05, 1.05, pz], [2.6, 1.05, pz], [2.6, 1.4, pz], [0.05, 1.4, pz]], pb); poly([[0.05, 1.45, pz], [0.05, 2.35, pz], [1.0, 2.35, pz], [1.8, 2.0, pz], [2.6, 1.85, pz], [2.6, 1.45, pz]], pb); for (const x of [0.2, 2.3]) poly([[x, 0.3, pz], [x + 0.16, 0.3, pz], [x + 0.16, 1.1, pz], [x, 1.1, pz]], pb); poly([[-1.1, 0.8, pz], [-0.45, 0.8, pz], [-0.45, 0.95, pz], [-1.1, 0.95, pz]], pb); for (const x of [-1.05, -0.56]) poly([[x, 0.3, pz], [x + 0.06, 0.3, pz], [x + 0.06, 0.8, pz], [x, 0.8, pz]], pb);
+    // 羊の楽団
+    const bt = calm ? 0.5 : v.beat, hop = (b) => Math.abs(Math.sin(Math.PI * b));
+    sheep(g, P(-0.98, 1.0, RING.z), { beat: bt, bow: '#ffcf4a', side: 1, feet: [[0.32, -0.42], [0.42, -0.38]], hands: [[0.66, 0.26 + 0.12 * hop(bt)], [0.7, 0.26 + 0.12 * hop(bt + 0.5)]] });
+    sheep(g, P(-2.9, 0.92, RING.z), { beat: bt, bow: '#ff5a4a', feet: [[-0.18, -0.4], [0.18, -0.4]], hands: [[-0.1, 0.32 + 0.1 * Math.cos(6.283 * bt)], [0.52, 0.5]],
+      prop: (at, s) => { const [x, y] = at(-0.08, 0.3); g.save(); g.translate(x, y); g.rotate(-0.34); g.fillStyle = '#e8892a'; for (const [a, k] of [[-0.18, 0.28], [0.14, 0.21]]) { g.beginPath(); g.arc(a * s, 0, k * s, 0, 7); g.fill(); } g.fillStyle = '#4d2712'; g.fillRect(0.16 * s, -0.04 * s, 0.8 * s, 0.08 * s); g.beginPath(); g.arc(0.06 * s, 0, 0.08 * s, 0, 7); g.fill(); g.restore(); } });
+    const dq = P(sets.kit, RISER.y + 0.8, -7.4); sheep(g, dq, { beat: bt, bow: '#5ab8ff', shades: true, feet: [[-0.24, -0.5], [0.24, -0.5]], hands: [[-0.5, 0.62 + 0.18 * hop(bt)], [0.35, 0.5 + 0.3 * hop((bt + 1) / 2)]] });
+    { const u = dq.s, disc = (x, y, a, b, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(dq.x + x * u, dq.y - y * u, a * u, b * u, 0, 0, 7); g.fill(); }, bar = (x, y, W, H, c) => { g.fillStyle = c; g.fillRect(dq.x + x * u, dq.y - y * u, W * u, H * u); };
+      bar(-1.03, 0.9, 0.04, 1.65, '#9fb8a8'); bar(0.99, 0.95, 0.04, 1.7, '#9fb8a8'); disc(-1.01, 0.9, 0.36, 0.06, '#d9b44a'); disc(1.01, 0.96, 0.38, 0.06, '#d9b44a'); for (const [x, y, W, H] of [[-0.5, 0.54, 0.4, 0.24], [0.08, 0.54, 0.44, 0.26], [-1.1, 0.02, 0.5, 0.44], [0.64, 0.02, 0.44, 0.3]]) { bar(x, y, W, H, '#a9cbb8'); disc(x + W / 2, y, W / 2, 0.05, '#f2f0ea'); } disc(0, -0.25, 0.53, 0.53, '#7fa893'); disc(0, -0.25, 0.47, 0.47, '#f2f0ea'); }
     const dot = (q, r, i, n) => { const on = clamp(0.35 + 0.65 * lit * (0.5 + 0.5 * Math.sin(6.28 * (i / 6 - time * 0.75))) + flash * 0.5); g.globalAlpha = on; g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(q.x, q.y, Math.max(1.2, q.s * r), 0, 7); g.fill(); g.globalAlpha = 1; };
     // パネル
     const lift = boardLift(sets, v, tm), by = sets.board.y + lift;

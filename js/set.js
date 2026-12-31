@@ -16,6 +16,8 @@ export const BOARD = { z: -6, w: 8.7, h: 4.72, faceW: 8, sign: 0.95 };
 /** 楽団の段の高さと前端、中央の光の輪（傾いた楕円）。rise は輪の奥と手前の高さの差の半分 */
 export const RISER = { y: 3, z: -5 };
 export const RING = { y: 1.5, z: -2.2, rx: 4.75, rz: 2.65, rise: 1.15, inner: 0.85 };
+/** ドラムの横の位置。縦画面では画面に入るように内側へ寄せる */
+export const KIT = 8.6;
 export const STAIRS = { x: 5.45, w: 11, n: 10, front: 0.9 };
 
 /** 画面の縦横比に合わせた、パネルの置き場所と3つの構図。h はパネルの面で画面に入る高さ。 */
@@ -27,7 +29,7 @@ export function solveSet(asp) {
   const finalH = wideH * (narrow ? 0.92 : 1.08);
   const wideY = narrow ? 5.6 : top + 0.75 - wideH / 2, bottom = board.y - BOARD.h / 2;
   return {
-    narrow, board, lift: Math.max(wideY + wideH * 0.56, wideY + 1 + finalH / 2) - bottom + 0.5,      // これだけ上げると画面の外に隠れる
+    narrow, board, kit: narrow ? 4.9 : KIT, lift: Math.max(wideY + wideH * 0.56, wideY + 1 + finalH / 2) - bottom + 0.5,      // これだけ上げると画面の外に隠れる
     wide: { x: 0, y: wideY, h: wideH },
     zoom: { x: board.x, y: mid - zoomH * (narrow ? 0.03 : 0.06), h: zoomH },
     final: { x: 0, y: wideY + (narrow ? 1 : 0.6), h: finalH },

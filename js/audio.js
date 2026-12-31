@@ -109,6 +109,11 @@ export class CardAudio {
   /** BGM の開始の合図（start / board / finale）。 */
   cue(name) { if (name === this.s.startOn) this.startMusic(); }
 
+  /** いま何拍目か。曲が鳴っていればその拍、なければ1分120拍で進める */
+  beat(now) {
+    const t = this.track; if (!this.bgm || !t?.bpm) return now / 500;
+    const p = Math.max(0, this.ctx.currentTime - this.musicAt - t.startSec); return ((t.startSec + (p % this.loopLen) - (t.beatSec || 0)) * t.bpm) / 60;
+  }
   /** BGM の音量。曲に volume があればそれを使う */
   get level() { return (this.track?.volume ?? this.s.volume) * (this.ducked ? this.s.duck : 1); }
 
@@ -157,7 +162,7 @@ export class CardAudio {
       const t = this.ctx.currentTime;
       g.gain.setValueAtTime(0, t);
       g.gain.linearRampToValueAtTime(this.level, t + s.fadeInMs / 1000);
-      this.bgm = g;
+      this.bgm = g; this.musicAt = t - from; this.loopLen = (src.loopEnd || buf.duration) - from;
       src.connect(g).connect(this.master);
       src.start(0, from);
       this.musicStarted = true;
