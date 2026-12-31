@@ -27,13 +27,13 @@ export function solveSet(asp) {
   const narrow = asp < 1, board = { x: 0, y: narrow ? 7.7 : 7.0 };
   const full = BOARD.h + BOARD.sign, mid = board.y + BOARD.sign / 2, top = mid + full / 2;      // 看板を含めたパネルの高さと中心
   const wideH = Math.max(narrow ? 17 : 13.2, (narrow ? 13.4 : 19) / asp);
-  const zoomH = Math.max(full / 0.72, BOARD.w / 0.965 / asp);
+  const zoomH = Math.max(full / 0.84, BOARD.w / 0.965 / asp);
   const finalH = wideH * (narrow ? 0.92 : 1.08);
   const wideY = narrow ? 5.6 : top + 0.75 - wideH / 2, bottom = board.y - BOARD.h / 2;
   return {
     narrow, board, kit: narrow ? 4.9 : KIT, chorus: narrow ? -3.6 : CHORUS.x, lift: Math.max(wideY + wideH * 0.56, wideY + 1 + finalH / 2) - bottom + 0.5,      // これだけ上げると画面の外に隠れる
     wide: { x: 0, y: wideY, h: wideH },
-    zoom: { x: board.x, y: mid - zoomH * (narrow ? 0.03 : 0.06), h: zoomH },
+    zoom: { x: board.x, y: mid - zoomH * (narrow ? 0.03 : 0.015), h: zoomH },
     final: { x: 0, y: wideY + (narrow ? 1 : 0.6), h: finalH },
   };
 }

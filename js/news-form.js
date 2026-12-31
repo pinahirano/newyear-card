@@ -1,5 +1,5 @@
 // 十大ニュースの入力欄。第10位から第1位の順に並べ、1件ずつ開いて入力する。
-import { NEWS_KEYS, RANKS, checkText, emptyNews, fill, graphemes, normalizeText } from './config.js';
+import { NEWS_KEYS, RANKS, cellsOf, checkText, emptyNews, fill, graphemes, normalizeText } from './config.js';
 import { guardIme } from './editor.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,8 +19,8 @@ export class NewsForm {
     const r = { rank, fields: {} }, name = el('b'), sum = el('span'), head = el('button', { type: 'button', className: 'head' }, name, sum), body = el('div', { className: 'body', id: `news${rank}`, hidden: true });
     head.setAttribute('aria-expanded', 'false'); head.setAttribute('aria-controls', body.id); head.addEventListener('click', () => this.open(r, body.hidden));
     for (const k of Object.keys(NEWS_KEYS)) {
-      const id = `news${rank}${k}`, input = k === 'headline' ? el('textarea', { rows: 2, id }) : el('input', { type: 'text', id }), label = el('label', { htmlFor: id }), count = el('span', { className: 'count' }), err = el('p', { className: 'err', id: id + 'Err' }); err.setAttribute('role', 'alert'); input.setAttribute('aria-describedby', err.id);
-      input.addEventListener('input', () => { this.error(r, k, ''); this.paint(r); this.progress(); this.onChange(); }); if (k !== 'headline') guardIme(input);
+      const id = `news${rank}${k}`, input = el('input', { type: 'text', id }), label = el('label', { htmlFor: id }), count = el('span', { className: 'count' }), err = el('p', { className: 'err', id: id + 'Err' }); err.setAttribute('role', 'alert'); input.setAttribute('aria-describedby', err.id);
+      input.addEventListener('input', () => { this.error(r, k, ''); this.paint(r); this.progress(); this.onChange(); }); guardIme(input);
       r.fields[k] = { input, label, count, err }; body.append(el('div', { className: 'field' }, label, count, input, err));
     }
     const up = el('button', { type: 'button', disabled: i === 0 }), down = el('button', { type: 'button', disabled: i === RANKS.length - 1 }), check = el('button', { type: 'button' });
@@ -30,7 +30,7 @@ export class NewsForm {
   }
 
   translate() {
-    const c = this.c, t = (id, v) => { $(id).textContent = v; }, L = { headline: c.newsHeadlineLabel, date: c.newsDateLabel, comment: c.newsCommentLabel };
+    const c = this.c, t = (id, v) => { $(id).textContent = v; }, L = { headline: c.newsHeadlineLabel, date: c.newsDateLabel };
     t('newsHeading', c.newsHeading); t('pasteOpen', c.pasteOpen); t('pasteApply', c.pasteApply); $('pasteBox').querySelector('label').textContent = c.pasteLabel;
     const o = $('pasteOrder'), now = o.value || '10'; o.replaceChildren(new Option(c.pasteFrom10, '10'), new Option(c.pasteFrom1, '1')); o.value = now; o.setAttribute('aria-label', c.pasteOpen);
     this.rows.forEach((r, i) => {
@@ -47,12 +47,12 @@ export class NewsForm {
   progress() { $('newsProgress').textContent = fill(this.c.newsProgress, { count: this.rows.filter((r) => this.read(r).headline).length }); }
   paint(r) {
     const v = this.read(r); r.sum.textContent = v.headline.replace(/\n/g, ' ') || this.c.newsEmpty; r.sum.classList.toggle('none', !v.headline);
-    for (const [k, lim] of Object.entries(NEWS_KEYS)) { const n = graphemes(v[k].replace(/\n/g, '')).length, max = this.config.limits[lim].maxChars, e = r.fields[k].count; e.textContent = `${n} / ${max}`; e.classList.toggle('over', n > max); }
+    for (const [k, lim] of Object.entries(NEWS_KEYS)) { const { cells, maxChars: max } = this.config.limits[lim], n = (cells ? cellsOf(v[k]) : graphemes(v[k])).length, e = r.fields[k].count; e.textContent = `${n} / ${max}`; e.classList.toggle('over', n > max); }
   }
   error(r, k, msg) { const f = r.fields[k]; f.err.textContent = msg; f.input.setAttribute('aria-invalid', String(!!msg)); }
   /** 1件を検査し、最初の誤りの入力欄を返す（なければ null） */
   test(r, full) {
-    const c = this.c, label = { headline: c.newsHeadlineLabel, date: c.newsDateLabel, comment: c.newsCommentLabel }; let bad = null;
+    const c = this.c, label = { headline: c.newsHeadlineLabel, date: c.newsDateLabel }; let bad = null;
     for (const [k, lim] of Object.entries(NEWS_KEYS)) {
       const e = checkText(lim, r.fields[k].input.value, this.config.limits), skip = e?.code === 'required' && !full;
       this.error(r, k, !e || skip ? '' : e.code === 'required' ? fill(c.newsMissing, { rank: r.rank }) : fill(c[e.code], { field: label[k], max: e.max })); if (e && !skip) bad ??= r.fields[k].input;

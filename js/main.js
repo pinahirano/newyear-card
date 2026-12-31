@@ -1,5 +1,5 @@
 // 全体の進行。時計を1つだけ持ち、状態と経過ミリ秒からすべての見た目を決める。
-import { loadConfig, fill, graphemes } from './config.js';
+import { loadConfig, fill, cellsOf } from './config.js';
 import { cardId, fetchCard } from './share.js';
 import { CardAudio } from './audio.js';
 import { Editor, errorText, guardIme } from './editor.js';
@@ -7,11 +7,12 @@ import { layoutText, layoutMessage } from './lettering.js';
 import { Drones } from './drones.js';
 import { Confetti } from './confetti.js';
 import { Opening } from './opening.js';
-import { BOARD, clamp, smooth, project, reducedVeil } from './set.js';
+import { BOARD, boardLift, clamp, smooth, project, reducedVeil } from './set.js';
+import { Board } from './board.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
-const ui = Object.fromEntries(['app', 'stage', 'drones', 'intro', 'introName', 'introLine', 'confetti', 'opening', 'startBtn', 'tapNext', 'skipBtn', 'comment', 'live', 'title', 'message', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'panel', 'createPrompt', 'newSender', 'createBtn', 'newSenderErr', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(['app', 'stage', 'drones', 'intro', 'introName', 'introLine', 'confetti', 'opening', 'startBtn', 'tapNext', 'skipBtn', 'when', 'live', 'title', 'message', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'panel', 'createPrompt', 'newSender', 'createBtn', 'newSenderErr', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
 
 const config = await loadConfig();
 const tm = config.timingMs;
@@ -49,7 +50,7 @@ const showPanel = () => config.sharing.enabled;
 
 function view() {
   const since = (z) => (z < 0 ? -1 : clock.now - z), fixed = rank && clock.now >= rank.f;
-  return { now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, done: rank ? (fixed ? 11 - rank.item.rank : 10 - rank.item.rank) : 0, skipZoom: !list.length, beat: audio.beat(clock.now), state, reduced };
+  return { now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length, beat: audio.beat(clock.now), state, reduced };
 }
 function stateAt({ T, S, G }) {
   if (clock.t0 < 0) return 'LOAD';
@@ -68,10 +69,10 @@ function setState(next) {
 
 /* ---------- 発表 ---------- */
 const pace = (n) => (n === 1 ? tm.rank.top : n <= 3 ? tm.rank.high : tm.rank.normal);
-const holdOf = (n) => Math.max(pace(n.rank).hold, tm.rank.readBase + tm.rank.readPerChar * graphemes((n.headline + n.comment).replace(/\s/g, '')).length);
+const holdOf = (n) => Math.max(pace(n.rank).hold, tm.rank.readBase + tm.rank.readPerChar * cellsOf(n.headline).length);
 /** 次の順位へ。s は始まりの時刻（前の終わりちょうど） */
 function advance(s) {
-  at++; ui.comment.classList.remove('on');
+  at++;
   if (at >= list.length) { if (single) { endSingle(); return; } finish(s); return; }
   const item = list[at], fix = reduced ? 900 : pace(item.rank).fix;
   rank = { item, s, f: s + fix, e: s + fix + holdOf(item), told: false };
@@ -80,16 +81,15 @@ function advance(s) {
 function settle() {
   const { item } = rank; rank.told = true; audio.cut('flaps', 'drumroll'); audio.effect(item.rank === 1 ? 'first' : 'fix'); audio.duck(false);
   if (item.rank === 1 && !reduced) confetti.add(clock.now, 260, true);
-  ui.comment.textContent = item.comment; ui.live.textContent = fill(copy().rankRead, item).replace(/\n/g, '').replace(/。(?=。)/g, '');
+  ui.live.textContent = fill(copy().rankRead, item).replace(/\n/g, '').replace(/。(?=。)/g, '');
 }
-function finish(s) { clock.g0 = s; audio.cut('flaps', 'drumroll'); ui.comment.classList.remove('on'); if (!rank && list.length) { rank = { item: list.at(-1), s: s - 1e6, f: s - 1e5, e: s, told: true }; stage.board.start(rank.item, 1, { quiet: true }); } }
+function finish(s) { clock.g0 = s; audio.cut('flaps', 'drumroll'); if (!rank && list.length) { at = list.length - 1; rank = { item: list[at], s: s - 1e6, f: s - 1e5, e: s, told: true }; stage.board.show(list); } }
 function runRanks() {
   if (clock.s0 < 0 || clock.g0 >= 0) return;
   const S = clock.now - clock.s0;
   if (!list.length) { if (S >= tm.start.zoom) finish(clock.s0 + tm.start.zoom); return; }
   if (!rank) { if (S >= tm.start.first) advance(clock.s0 + tm.start.first); return; }
   if (!rank.told && clock.now >= rank.f) settle();
-  if (rank.told && rank.item.comment && clock.now >= rank.f + tm.rank.commentDelay) ui.comment.classList.add('on');
   if (clock.now >= rank.e) advance(rank.e);
 }
 function tapStart() {
@@ -97,8 +97,9 @@ function tapStart() {
   clock.s0 = clock.now; lastTap = performance.now(); audio.unlock(); setState('ZOOM'); runCues();
 }
 /** めくれている間は確定まで、確定した後は次の順位へ */
-function tapNext() {
+function tapNext(e) {
   if (!rank || clock.g0 >= 0 || performance.now() - lastTap < 400) return;
+  if (touchDate(e)) { lastTap = performance.now(); return; }
   lastTap = performance.now(); audio.unlock();
   if (clock.now < rank.f) { const hold = rank.e - rank.f; stage.board.finish(); rank.s = clock.now - stage.board.fix; rank.f = clock.now; rank.e = clock.now + hold; } else rank.e = clock.now;
   step(0);
@@ -106,13 +107,37 @@ function tapNext() {
 function skipAll() {
   if (clock.s0 < 0 || clock.g0 >= 0 || single) return;
   audio.unlock(); audio.cue('board'); confetti.clear();
-  if (list.length) { at = list.length - 1; const it = list[at]; rank = { item: it, s: clock.now - 1e6, f: clock.now - 1e5, e: clock.now, told: true }; stage.board.start(it, 1, { quiet: true }); }
+  if (list.length) { at = list.length - 1; const it = list[at]; rank = { item: it, s: clock.now - 1e6, f: clock.now - 1e5, e: clock.now, told: true }; stage.board.show(list); }
   // 照明とズームが途中なら、終わったところまで進める
   clock.s0 = Math.min(clock.s0, clock.now - tm.start.first); finish(clock.now); step(0);
 }
 ui.startBtn.addEventListener('click', tapStart); ui.tapNext.addEventListener('click', tapNext); ui.skipBtn.addEventListener('click', skipAll);
 addEventListener('keydown', () => { usedKeyboard = true; }, true);
-addEventListener('pointerdown', (e) => { usedKeyboard = false; if (!e.target.closest?.('#lang')) closeLang(); }, true);
+addEventListener('pointerdown', (e) => { usedKeyboard = false; pointer = e.pointerType; if (!e.target.closest?.('#lang')) closeLang(); }, true);
+
+/* ---------- 時期 ---------- */
+// マウスを行に重ねるとその時期を出す。マウスのない端末では、行をタップすると出す（同じ行をもう一度タップすると次へ進む）
+let pointer = 'mouse', mouse = null, held = null;
+/** 画面の位置にある、発表済みで時期のある1件 */
+function dated(x, y) {
+  if (!rank || clock.g0 >= 0 || !stage.pose) return null;
+  const { W, H } = geo, b = stage.sets.board, o = project(stage.pose, W, H, b.x, b.y + boardLift(stage.sets, view(), tm), BOARD.z), w = BOARD.faceW * o.s, n = Board.rankAt((x - o.x) / w, (o.y - y) / w);
+  const i = list.findIndex((it) => it.rank === n), item = list[i]; if (!item?.date || i > at || (i === at && !rank.told)) return null;
+  return { item, x, top: o.y - (Board.rowTop(n) * w) };
+}
+function touchDate(e) {
+  if (pointer === 'mouse' || !e?.clientX) return false;
+  const box = ui.app.getBoundingClientRect(), d = dated(e.clientX - box.left, e.clientY - box.top); if (!d || held?.item === d.item) { held = null; return false; }
+  held = { ...d, until: clock.now + 3500 }; paintDate(); return true;
+}
+function paintDate() {
+  if (held && (clock.now > held.until || clock.g0 >= 0 || !rank)) held = null;
+  const d = held ?? (mouse && !ui.app.inert ? dated(mouse.x, mouse.y) : null); ui.when.classList.toggle('on', !!d); ui.tapNext.style.cursor = d ? 'help' : ''; if (!d) return;
+  const t = `第${d.item.rank}位　${d.item.date}`; if (ui.when.textContent !== t) ui.when.textContent = t;
+  const half = ui.when.offsetWidth / 2 + 8; ui.when.style.left = Math.min(geo.W - half, Math.max(half, d.x)) + 'px'; ui.when.style.top = d.top - 8 + 'px';
+}
+ui.app.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') return; const box = ui.app.getBoundingClientRect(); mouse = { x: e.clientX - box.left, y: e.clientY - box.top }; });
+ui.app.addEventListener('pointerleave', () => { mouse = null; });
 
 function runCues() {
   const v = view();
@@ -124,7 +149,7 @@ function open(next, { asPreview = false, final = false, only = null } = {}) {
   card = next; preview = asPreview; single = only;
   list = only ? [only] : card.news.filter((n) => n.headline); at = -1; rank = null;
   Object.assign(clock, { t0: clock.now, s0: -1, g0: -1 });
-  fired = new Set(); state = ''; delete document.body.dataset.greet; confetti.clear(); ui.comment.classList.remove('on'); ui.comment.textContent = ''; ui.live.textContent = '';
+  fired = new Set(); state = ''; delete document.body.dataset.greet; confetti.clear(); ui.live.textContent = '';
   ui.panel.hidden = true; ui.signatureText.hidden = true; ui.previewBack.hidden = !preview; ui.newSenderErr.textContent = '';
   stage.board.clear(); audio.open(card.musicId); applyText(); layout();
   if (final || only) {
@@ -144,7 +169,7 @@ const toName = (key) => { const c = copy(); return card.recipient ? fill(c[key],
 function applyText() {
   const c = copy(), v = names(), set = (el, t) => { el.textContent = t; };
   document.documentElement.lang = locale; document.title = fill(c.pageTitle, v);
-  set(ui.introLine, card.newsTitle); set(ui.startBtn, c.startButton); set(ui.skipBtn, c.skipButton); ui.tapNext.setAttribute('aria-label', c.nextAction);
+  set(ui.introLine, card.introLine); set(ui.startBtn, c.startButton); set(ui.skipBtn, c.skipButton); ui.tapNext.setAttribute('aria-label', c.nextAction);
   set(ui.message, card.message); set(ui.title, card.title); set(ui.signatureText, fill(c.signature, v));
   set(ui.createPrompt, c.createPrompt); set(ui.createBtn, c.createButton); set(ui.previewBack, c.back);
   ui.newSender.placeholder = c.senderPlaceholder; ui.newSender.setAttribute('aria-label', c.senderLabel);
@@ -193,8 +218,6 @@ function layout() {
 
   const wasHidden = ui.panel.hidden; ui.panel.hidden = false; const panelH = showPanel() ? ui.panel.offsetHeight : 0; ui.panel.hidden = wasHidden;
   geo = { W, H, panelH }; stage.resize(W, H, devicePixelRatio || 1);
-  // ひとことは、ズームしたパネルのすぐ下に出す
-  const z = stage.sets.zoom, q = project(z, W, H, z.x, stage.sets.board.y - BOARD.h / 2, BOARD.z); ui.comment.style.top = px(q.y + clamp(0.022 * H, 10, 26)); ui.comment.style.fontSize = px(clamp(Math.min(0.036 * H, W * 0.048), 16, 32));
 }
 let pending = 0;
 const relayout = () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(() => { if (stage && geo && (ui.app.clientWidth !== geo.W || ui.app.clientHeight !== geo.H)) { layout(); paint(); } }); };
@@ -210,7 +233,7 @@ function keyboard() {
 /* ---------- 描画 ---------- */
 const move = (el, x, y) => { el.style.transform = `translate(${x}px,${y}px)`; };
 function paint() {
-  const v = view(); if (opening.draw(v, tm)) stage.render(v); confetti.draw(clock.now); drones.render(v, tm, stage.mouth);
+  const v = view(); if (opening.draw(v, tm)) stage.render(v); confetti.draw(clock.now); drones.render(v, tm, stage.mouth); paintDate();
   const { T, G } = v, { panelH } = geo, g = tm.finale;
   ui.veil.style.opacity = Math.max(clock.t0 < 0 ? 1 : 1 - smooth(T, 0, 600), reducedVeil(v, tm));
   // ドローンで描けない環境では、その場面の文字をふつうに出す
@@ -308,7 +331,7 @@ async function simpleStage() {
   stage = await createStage(); const bad = await job; card = received;
   await Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 1500))]);
   ui.stage.addEventListener('webglcontextlost', async (e) => {
-    e.preventDefault(); const next = await simpleStage(); const b = stage.board; stage = next; stage.board.cells = b.cells; Object.assign(stage.board, { fix: b.fix, quiet: b.quiet, dirty: true }); applyText(); layout();
+    e.preventDefault(); const next = await simpleStage(); const b = stage.board; stage = next; Object.assign(stage.board, { rows: b.rows, active: b.active, fix: b.fix, quiet: b.quiet, dirty: true }); applyText(); layout();
   });
   audio.open(card.musicId); applyText(); layout(); await Promise.all([stage.prepare(), opening.prepare()]); stage.render(view());
   last = performance.now(); open(received); if (bad) toast(copy()[bad]);

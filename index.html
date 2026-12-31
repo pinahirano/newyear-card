@@ -7,25 +7,25 @@
 <meta name="referrer" content="no-referrer">
 <title></title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='6' y='16' width='88' height='68' rx='10' fill='%23e0a63a'/><rect x='14' y='24' width='72' height='52' rx='5' fill='%231b1d28'/><path d='M50 24v52M14 50h72' stroke='%2305060b' stroke-width='4'/><path d='M27 38v24M65 38h8v24h-8z' stroke='%23ffd94a' stroke-width='6' fill='none'/></svg>">
-<link rel="stylesheet" href="./css/style.css?v=20270101j">
+<link rel="stylesheet" href="./css/style.css?v=20270101m">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/",
-  "./js/board.js": "./js/board.js?v=20270101j",
-  "./js/opening.js": "./js/opening.js?v=20270101j",
-  "./js/sheep.js": "./js/sheep.js?v=20270101j",
-  "./js/confetti.js": "./js/confetti.js?v=20270101j",
-  "./js/news-form.js": "./js/news-form.js?v=20270101j",
-  "./js/audio.js": "./js/audio.js?v=20270101j",
-  "./js/config.js": "./js/config.js?v=20270101j",
-  "./js/default-config.js": "./js/default-config.js?v=20270101j",
-  "./js/drones.js": "./js/drones.js?v=20270101j",
-  "./js/editor.js": "./js/editor.js?v=20270101j",
-  "./js/lettering.js": "./js/lettering.js?v=20270101j",
-  "./js/share.js": "./js/share.js?v=20270101j",
-  "./js/set.js": "./js/set.js?v=20270101j",
-  "./js/sign.js": "./js/sign.js?v=20270101j",
-  "./js/stage2d.js": "./js/stage2d.js?v=20270101j",
-  "./js/stage3d.js": "./js/stage3d.js?v=20270101j" } }
+  "./js/board.js": "./js/board.js?v=20270101m",
+  "./js/opening.js": "./js/opening.js?v=20270101m",
+  "./js/sheep.js": "./js/sheep.js?v=20270101m",
+  "./js/confetti.js": "./js/confetti.js?v=20270101m",
+  "./js/news-form.js": "./js/news-form.js?v=20270101m",
+  "./js/audio.js": "./js/audio.js?v=20270101m",
+  "./js/config.js": "./js/config.js?v=20270101m",
+  "./js/default-config.js": "./js/default-config.js?v=20270101m",
+  "./js/drones.js": "./js/drones.js?v=20270101m",
+  "./js/editor.js": "./js/editor.js?v=20270101m",
+  "./js/lettering.js": "./js/lettering.js?v=20270101m",
+  "./js/share.js": "./js/share.js?v=20270101m",
+  "./js/set.js": "./js/set.js?v=20270101m",
+  "./js/sign.js": "./js/sign.js?v=20270101m",
+  "./js/stage2d.js": "./js/stage2d.js?v=20270101m",
+  "./js/stage3d.js": "./js/stage3d.js?v=20270101m" } }
 </script>
 </head>
 <body data-state="LOAD">
@@ -43,7 +43,7 @@
   </div>
 
   <button id="tapNext" type="button" hidden></button>
-  <p id="comment" aria-hidden="true"></p>
+  <p id="when" aria-hidden="true"></p>
   <p id="live" class="sr" aria-live="polite"></p>
   <button id="startBtn" type="button" hidden></button>
   <button id="skipBtn" type="button" hidden></button>
@@ -84,6 +84,7 @@
     <div id="edDraft" hidden><p></p><div class="row"><button id="edResume" type="button"></button><button id="edFresh" type="button"></button></div></div>
     <div class="field"><label for="edRecipient"></label><span class="count"></span><input id="edRecipient" type="text"><p class="err" role="alert"></p></div>
     <div class="field"><label for="edSender"></label><span class="count"></span><input id="edSender" type="text"><p class="err" role="alert"></p></div>
+    <div class="field"><label for="edIntroLine"></label><span class="count"></span><input id="edIntroLine" type="text"><p class="err" role="alert"></p></div>
     <div class="field"><label for="edTitle"></label><span class="count"></span><textarea id="edTitle" rows="2"></textarea><p class="err" role="alert"></p></div>
     <div class="field"><label for="edMessage"></label><span class="count"></span><textarea id="edMessage" rows="3"></textarea><p class="err" role="alert"></p></div>
     <div class="field" id="musicField"><label for="edMusic"></label><select id="edMusic"></select></div>
@@ -110,6 +111,6 @@
 <div id="veil" aria-hidden="true"></div>
 <div id="loading" role="status"><b></b></div>
 <div id="toast" role="status"></div>
-<script type="module" src="./js/main.js?v=20270101j"></script>
+<script type="module" src="./js/main.js?v=20270101m"></script>
 </body>
 </html>

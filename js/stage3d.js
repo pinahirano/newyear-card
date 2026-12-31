@@ -229,7 +229,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     this.beams.forEach((b, i) => { const on = S < 0 ? 0 : smooth(S - st.lights - Math.abs(i - 3.5) * 170, 0, 260); b.u.on.value = on * lerp(1, 0.6, end) * (1 + u.flash.value * 0.8); b.eye.material.opacity = on * 0.8; b.pivot.rotation.z = (i - 3.5) * -0.05 + (calm ? 0 : 0.2 * Math.sin(now * 0.00042 + i * 1.7)); b.pivot.rotation.x = 0.08 + (calm ? 0 : 0.06 * Math.sin(now * 0.0003 + i)); });
     this.band.update(v.beat, now, calm);
     if (this.smoke.visible) for (const s of this.smoke.children) { const d = s.userData; s.position.set(((d.x + now * 0.0003 * (0.5 + d.s) + 60) % 24) - 12, 0.7 + 0.2 * Math.sin(now * 0.0004 + d.s * 9), d.z); s.material.opacity = (0.05 + 0.1 * lit) * (1 - Math.pow(Math.abs(s.position.x) / 12, 3)); }
-    if (this.board.draw(v.B, v.done)) this.boardTex.needsUpdate = true;
+    if (this.board.draw(v.B)) this.boardTex.needsUpdate = true;
     if (this.mirrorSet.visible) for (const [a, b] of this.pairs) { b.position.copy(a.position); b.rotation.copy(a.rotation); b.scale.copy(a.scale); b.visible = a.visible; }
     this.mouth = project(p, this.w, this.h, 0, 1.6, RING.z);
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);

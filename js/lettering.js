@@ -79,18 +79,3 @@ export function layoutMessage(text, { family, weight = 500, maxW, maxH, max, min
   }
   return pages;
 }
-
-
-/** ニュースの見出しを、パネルの2行（1行 n 文字）に分ける。改行 → 意味の切れ目 → n文字目 の順に試す。 */
-export function splitHeadline(text, n) {
-  const t = text.trim(); if (t.includes('\n')) return t.split('\n').map((l) => graphemes(l.trim()).slice(0, n));
-  const g = graphemes(t); if (g.length <= n) return [g, []];
-  // 漢字どうし・カタカナどうしの間は複合語の途中のことが多いので、ほかに切れ目がないときだけ使う
-  const joined = (i) => /[\p{Script=Han}々]$/u.test(t.slice(0, i)) && /^\p{Script=Han}/u.test(t.slice(i)) || /[ァ-ヶー]$/.test(t.slice(0, i)) && /^[ァ-ヶー]/.test(t.slice(i));
-  for (const [level, loose] of [[0, false], [1, false], [0, true], [1, true]]) {
-    let head = '', best = null;
-    for (const u of chunks(t, level)) { head += u; const a = graphemes(head.trim()).length, b = graphemes(t.slice(head.length).trim()).length; if (a <= n && b <= n && b > 0 && (loose || !joined(head.length))) best = head.length; }
-    if (best) return [graphemes(t.slice(0, best).trim()), graphemes(t.slice(best).trim())];
-  }
-  return [g.slice(0, n), g.slice(n, n * 2)];
-}

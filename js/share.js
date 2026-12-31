@@ -35,8 +35,8 @@ async function call(url, options, ms) {
 }
 /** 保存できたときだけリンクを返す。できなければ例外。 */
 export async function saveCard(card, locale, music, config) {
-  const { recipient, sender, title, message, newsTitle, musicId } = card, news = card.news.map(({ rank, headline, date, comment }) => ({ rank, headline, date, comment }));
-  const d = await call(config.log.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ card: { recipient, sender, title, message, newsTitle, musicId, news }, locale, music }) }, 20000);
+  const { recipient, sender, introLine, title, message, newsTitle, musicId } = card, news = card.news.map(({ rank, headline, date }) => ({ rank, headline, date }));
+  const d = await call(config.log.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ card: { recipient, sender, introLine, title, message, newsTitle, musicId, news }, locale, music }) }, 20000);
   if (!ID.test(d.id)) throw new Error('番号が正しくありません');
   const u = new URL(location.href); u.search = ''; u.hash = d.id; return u.href;
 }

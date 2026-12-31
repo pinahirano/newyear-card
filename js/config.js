@@ -11,12 +11,12 @@ const TIMING = {
   start: ['title', 'reveal', 'lights', 'zoom', 'zoomEnd', 'first'],
   finale: ['gate', 'pullBack', 'signature', 'greeting'],
 };
-export const CARD_KEYS = ['recipient', 'sender', 'title', 'message', 'newsTitle', 'musicId'];
-export const TEXT_KEYS = ['recipient', 'sender', 'title', 'message', 'newsTitle'];
+export const CARD_KEYS = ['recipient', 'sender', 'introLine', 'title', 'message', 'newsTitle', 'musicId'];
+export const TEXT_KEYS = ['recipient', 'sender', 'introLine', 'title', 'message', 'newsTitle'];
 /** 十大ニュース1件の項目名と、文字数の上限（limits）の名前 */
-export const NEWS_KEYS = { headline: 'newsHeadline', date: 'newsDate', comment: 'newsComment' };
+export const NEWS_KEYS = { headline: 'newsHeadline', date: 'newsDate' };
 export const RANKS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
-export const emptyNews = () => RANKS.map((rank) => ({ rank, headline: '', date: '', comment: '' }));
+export const emptyNews = () => RANKS.map((rank) => ({ rank, headline: '', date: '' }));
 
 /** 十大ニュースを検査して、余分な項目を除いた形で返す。full なら10件すべての見出しが必要。不正なら null。 */
 export function checkNews(news, limits, full) {
@@ -95,7 +95,7 @@ export function validateConfig(c) {
   for (const k of ['hold', 'morph']) need(isNum(c.timingMs.droneShow?.[k]) && c.timingMs.droneShow[k] >= 300, `timingMs.droneShow.${k} は 300 以上の数値です`);
   const rk = c.timingMs.rank;
   for (const g of ['normal', 'high', 'top']) for (const k of ['fix', 'hold']) need(isNum(rk?.[g]?.[k]) && rk[g][k] >= 500, `timingMs.rank.${g}.${k} は 500 以上の数値です`);
-  for (const k of ['commentDelay', 'readBase', 'readPerChar']) need(isNum(rk?.[k]) && rk[k] >= 0, `timingMs.rank.${k} は 0 以上の数値です`);
+  for (const k of ['readBase', 'readPerChar']) need(isNum(rk?.[k]) && rk[k] >= 0, `timingMs.rank.${k} は 0 以上の数値です`);
   for (const [g, k] of [['start', 'drop'], ['finale', 'lift']]) { const t = c.timingMs[g]?.[k]; need(Array.isArray(t) && t.length === 2 && t.every(isNum) && t[0] >= 0 && t[1] > t[0], `timingMs.${g}.${k} は [始まり, 終わり] です`); }
   for (const k of ['panelIn', 'music']) need(isNum(c.timingMs.finale?.[k]) && c.timingMs.finale[k] >= 0, `timingMs.finale.${k} は 0 以上の数値です`);
   for (const k of ['ledTitle', 'ledMessage', 'ledName']) need(/^#[0-9a-f]{6}$/i.test(c.style[k]), `style.${k} は #RRGGBB の形で指定してください`);
@@ -136,11 +136,20 @@ export async function loadConfig(url = './newyear.config.json') {
 
 /** テンプレートに一度だけ値を差し込む。入力値の中の {…} は再解釈しない。 */
 export function fill(template, values) {
-  return String(template).replace(/\{(recipient|sender|field|max|rank|count|headline|date|comment)\}/g, (m, k) => (k in values ? String(values[k]) : m));
+  return String(template).replace(/\{(recipient|sender|field|max|rank|count|headline|date)\}/g, (m, k) => (k in values ? String(values[k]) : m));
 }
 
 const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ja', { granularity: 'grapheme' }) : null;
 export const graphemes = (s) => (segmenter ? Array.from(segmenter.segment(s), (x) => x.segment) : Array.from(s));
+
+/** パネルのマスに分ける。全角は1文字で1マス、半角は2文字で1マス。全角の英数字は半角として扱う */
+export function cellsOf(text) {
+  const out = []; let open = false;
+  for (const ch of graphemes(String(text).trim().replace(/[０-９Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)))) {
+    const half = /^[ -~｡-ﾟ]$/.test(ch); if (half && open) { out[out.length - 1] += ch; open = false; } else { out.push(ch); open = half; }
+  }
+  return out;
+}
 
 export function normalizeText(s) {
   return String(s).replace(/\r\n?|\u2028|\u2029/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim();
@@ -149,10 +158,10 @@ export function normalizeText(s) {
 /** 戻り値: null（合格）または { code:'required'|'tooLong'|'lineLimit', max } */
 export function checkText(key, value, limits) {
   const v = normalizeText(value);
-  if (!v) return ['recipient', 'newsDate', 'newsComment'].includes(key) ? null : { code: 'required' };      // 空欄でもよい欄
-  const { maxChars, maxLines, lineChars } = limits[key], lines = v.split('\n');
+  if (!v) return ['recipient', 'introLine', 'newsDate'].includes(key) ? null : { code: 'required' };      // 空欄でもよい欄
+  const { maxChars, maxLines, cells } = limits[key], lines = v.split('\n');
   if (lines.length > maxLines) return { code: 'lineLimit', max: maxLines };
+  if (cells) return cellsOf(v).length > maxChars ? { code: 'tooLongCells', max: maxChars } : null;
   if (graphemes(v.replace(/\n/g, '')).length > maxChars) return { code: 'tooLong', max: maxChars };
-  if (lineChars && lines.length > 1 && lines.some((l) => graphemes(l.trim()).length > lineChars)) return { code: 'lineLength', max: lineChars };
   return null;
 }
