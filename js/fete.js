@@ -67,6 +67,14 @@ function shell(i, narrow) {
   const r = rng(977 + i * 131), side = [-1, 1, 0, 1, -1, 0][i % 6], n = narrow;
   return { at: FETE.fire + i * 720 + r() * 260, x: n ? side * 3.4 + (r() - 0.5) * 2 : side * 7 + (r() - 0.5) * 3.4, y: n ? 11.5 + r() * 6 : (side ? 9.6 : 11.2) + r() * 2.2, R: (n ? 2.3 : 2.5) + r() * 1.1, tone: TONES[Math.floor(r() * TONES.length)], bend: (r() - 0.5) * 0.9, turn: r() * 6.28 };
 }
+/** from より後、to までに鳴る花火の音を put(名前, { gain, rate, pan }) へ渡す。絵と同じ予定表から作る。打ち上げの音は2発に1回 */
+export function booms(from, to, stop, narrow, put) {
+  const first = Math.max(0, Math.floor((from - FETE.fire - RISE) / 720) - 1), last = Math.floor((to - FETE.fire) / 720);
+  for (let i = first; i <= last; i++) {
+    const s = shell(i, narrow); if (s.at > stop) continue; const o = { gain: 0.65 + 0.35 * clamp((s.R - 2.3) / 1.3), rate: 1.12 - 0.2 * clamp((s.R - 2.3) / 1.3) + 0.03 * (i % 3), pan: clamp(s.x / (narrow ? 7 : 13), -0.7, 0.7) };
+    if (i % 2 === 0 && s.at > from && s.at <= to) put('rise', { ...o, rate: 1 }); if (s.at + RISE > from && s.at + RISE <= to) put('burst', o);
+  }
+}
 export const FIRE_Z = -13.85, SPARKS = 78, TRAIL = 5, MAX = 6 * (SPARKS * TRAIL + 8);
 /** 時刻 t に見えている火の粉を、put(x, y, 大きさ, 色 [r, g, b] 0〜255, 明るさ 0〜1) へ順に渡す。stop: これより後は打ち上げない */
 export function sparks(t, stop, narrow, put) {

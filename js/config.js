@@ -5,7 +5,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const isObj = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
 const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
 const START_ON = ['start', 'board', 'finale'];
-export const EFFECTS = ['opening', 'fix', 'drumroll', 'first', 'pop', 'launch', 'land', 'takeoff', 'pines'];
+export const EFFECTS = ['opening', 'fix', 'drumroll', 'first', 'pop', 'launch', 'land', 'takeoff', 'pines', 'rise', 'burst'];
 const TIMING = {
   scene: ['intro'],
   start: ['title', 'reveal', 'lights', 'music', 'zoom', 'zoomEnd', 'first'],

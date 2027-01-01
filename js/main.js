@@ -1,6 +1,6 @@
 // 全体の進行。時計を1つだけ持ち、状態と経過ミリ秒からすべての見た目を決める。
 import { loadConfig, fill, cellsOf, withName } from './config.js';
-import { FETE, fujiAt } from './fete.js';
+import { FETE, booms, fujiAt } from './fete.js';
 import { cardId, fetchCard } from './share.js';
 import { CardAudio } from './audio.js';
 import { Editor } from './editor.js';
@@ -40,7 +40,7 @@ const demo = () => Math.max(stage.sets.run.out + 3400, stage.sets.run.end) + 100
 /** ドローンが1周したら、ロケットが来てロボットが演技をする。現れてからのミリ秒（いないときは -1） */
 const running = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); return t >= 0 && t < demo() ? t : -1; };      // 登場は1回だけ
 /** 門松が現れる時刻。ドローンの周の切れ目に合わせる。曲がその前に終わるカードでは、着陸と花火を見せられるように早める。一度現れたら動かさない */
-let feteAt = -1, credit = '';
+let feteAt = -1, credit = '', boomAt = 0;
 function feteFrom() {
   if (feteAt >= 0) return feteAt; if (clock.g0 < 0 || !lap) return Infinity;
   const base = clock.g0 + readyAt(), one = lap + tm.droneShow.morph, first = reduced ? 0 : demo(), at = base + Math.max(first, Math.min(one * Math.ceil(demo() / one), end ? end.at - base - FETE.show : Infinity)); if (clock.now >= at) feteAt = at; return at;
@@ -172,13 +172,15 @@ ui.app.addEventListener('pointerleave', () => { mouse = null; });
 function runCues() {
   const v = view();
   cues.forEach(([axis, at, run], i) => { if (!fired.has(i) && v[axis] >= at()) { fired.add(i); run(); } });
+  // 花火の音。画面が止まっていた間の分は鳴らさない。動きを減らす設定では、花火と一緒に省く
+  if (v.fete >= 0 && !reduced) { booms(Math.max(boomAt, v.fete - 300), v.fete, v.feteStop, stage.sets.narrow, (name, how) => audio.effect(name, how)); boomAt = v.fete; }
 }
 
 /* ---------- カードを開く ---------- */
 function open(next, { asPreview = false, asPanel = false, final = false } = {}) {
   card = next; preview = asPreview; panel = asPanel;
   list = card.news.filter((n) => n.headline).map((n) => ({ ...n, headline: say(n.headline) })).reverse(); at = -1; rank = null;
-  Object.assign(clock, { t0: clock.now, s0: -1, g0: -1, e0: -1 }); end = null; feteAt = -1;
+  Object.assign(clock, { t0: clock.now, s0: -1, g0: -1, e0: -1 }); end = null; feteAt = -1; boomAt = 0;
   fired = new Set(); state = ''; delete document.body.dataset.greet; confetti.clear(); nextBits = 0; ui.live.textContent = '';
   ui.signatureText.hidden = true; ui.previewBack.hidden = !preview;
   stage.board.clear(); audio.open(card.musicId); applyText(); layout();

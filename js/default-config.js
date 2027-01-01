@@ -216,6 +216,16 @@ export default {
         "src": "./audio/pines.m4a",
         "volume": 0.38,
         "duck": false
+      },
+      "rise": {
+        "src": "./audio/rise.m4a",
+        "volume": 0.08,
+        "duck": false
+      },
+      "burst": {
+        "src": "./audio/burst.m4a",
+        "volume": 0.2,
+        "duck": false
       }
     }
   },

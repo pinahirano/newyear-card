@@ -169,9 +169,9 @@ export class CardAudio {
     this.play(buf, this.s.flapVolume, 0, 'flaps');
   }
   /** lower: 鳴っている間、BGM を下げるか */
-  play(buf, volume, skip, name, lower = true) {
+  play(buf, volume, skip, name, lower = true, { rate = 1, pan = 0 } = {}) {
     if (this.closed) return;
-    const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = buf; g.gain.value = volume; src.connect(g).connect(this.master); src.start(0, skip);
+    const src = this.ctx.createBufferSource(), g = this.ctx.createGain(); src.buffer = buf; g.gain.value = volume; src.playbackRate.value = rate; const side = pan && this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null; if (side) { side.pan.value = pan; src.connect(g).connect(side).connect(this.master); } else src.connect(g).connect(this.master); src.start(0, skip);
     // めくれる音の間は duck() で下げるので、ここでは数えない
     this.keep({ src, g, name, until: name === 'flaps' || !lower ? 0 : this.ctx.currentTime + this.heard(buf) - skip }); this.balance();
   }
@@ -206,7 +206,8 @@ export class CardAudio {
     }
   }
 
-  async effect(name) {
+  /** how: 1回ごとの変化 { gain: 音量の倍率, rate: 速さ（高さ）, pan: 左右 -1〜1 } */
+  async effect(name, how = {}) {
     const fx = this.effects?.[name];
     if (!fx || !this.ctx || this.quiet) return;
     const session = this.session;
@@ -218,7 +219,7 @@ export class CardAudio {
       const late = performance.now() - asked, skip = late > 600 && buf.duration > 2.5 && late < 2500 ? late / 1000 : 0;
       if (session !== this.session || (late > 600 && !skip) || this.ctx.state !== 'running') return;
       if (name === 'drumroll' && this.cutAt > asked) return;
-      this.play(buf, fx.volume, skip, name, fx.duck !== false);
+      this.play(buf, fx.volume * (how.gain ?? 1), skip, name, fx.duck !== false, how);
     } catch { /* 効果音がなくても続ける */ }
   }
 
