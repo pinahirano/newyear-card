@@ -220,6 +220,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
   }
   lower() { if (this.tier < TIERS.length - 1) { this.tier++; this.applyTier(); return true; } return false; }
   raise() { if (this.tier > 0) { this.tier--; this.applyTier(); return true; } return false; }
+  setBackdrop(id) { this.fete.setBackdrop(id); }
   async prepare() {
     this.board.draw(0); this.fete.group.traverse(({ material: m }) => { for (const t of [m?.map, m?.bumpMap]) if (t) this.renderer.initTexture(t); });      // 門松が現れる瞬間に止まらないように、先に送っておく
     await this.renderer.compileAsync?.(this.scene, this.camera).catch(() => {});

@@ -1,5 +1,5 @@
 // 受け手が次の贈り主になるための編集・共有画面。元のカードは書き換えない。
-import { TEXT_KEYS, checkNews, checkText, fill, graphemes, normalizeText } from './config.js';
+import { BACKDROPS, TEXT_KEYS, backdropOf, checkNews, checkText, fill, graphemes, normalizeText } from './config.js';
 import { saveCard } from './share.js';
 import { NewsForm } from './news-form.js';
 
@@ -31,7 +31,7 @@ export class Editor {
       el.addEventListener('input', () => { this.count(k); this.showError(k, ''); this.touched(); });
       if (el.tagName === 'INPUT') guardIme(el);
     }
-    $('edMusic').addEventListener('change', () => this.touched());
+    for (const id of ['edMusic', 'edBackdrop']) $(id).addEventListener('change', () => this.touched());
     this.news = new NewsForm(config, { copy, onChange: () => this.touched() });
     $('edResume').addEventListener('click', () => { const d = this.draft(); if (d) this.fillIn(d); $('edDraft').hidden = true; $('edHeading').focus(); });
     $('edFresh').addEventListener('click', () => { this.dropDraft(); $('edHeading').focus(); });
@@ -57,6 +57,7 @@ export class Editor {
     $('musicField').hidden = !(usable && sharing.allowMusicChoice);
     sel.replaceChildren(...audio.tracks.map((x) => new Option(x.label[this.locale()] ?? Object.values(x.label)[0] ?? x.id, x.id)));
     sel.value = now;
+    this.root.querySelector('label[for=edBackdrop]').textContent = c.backdropLabel; const b = $('edBackdrop'), had = b.value; b.replaceChildren(...BACKDROPS.map((id) => new Option(c['backdrop_' + id], id))); b.value = backdropOf(had);
   }
   /** offer: 前に入力した途中の内容があれば、続きから始めるかを尋ねる */
   load(draft, { offer = false } = {}) {
@@ -64,10 +65,10 @@ export class Editor {
   }
   fillIn(d) {
     for (const k of TEXT_KEYS) { $(IDS[k]).value = d[k]; this.count(k); this.showError(k, ''); }
-    $('edMusic').value = this.config.audio.tracks.some((t) => t.id === d.musicId) ? d.musicId : 'silent'; this.news.load(d.news);
+    $('edMusic').value = this.config.audio.tracks.some((t) => t.id === d.musicId) ? d.musicId : 'silent'; $('edBackdrop').value = backdropOf(d.backdrop); this.news.load(d.news);
   }
   /** いま入力欄にある内容（検査前） */
-  snapshot() { const d = { ...this.base, news: this.news.value() }; for (const k of TEXT_KEYS) d[k] = $(IDS[k]).value; if (!$('musicField').hidden) d.musicId = $('edMusic').value; return d; }
+  snapshot() { const d = { ...this.base, news: this.news.value() }; for (const k of TEXT_KEYS) d[k] = $(IDS[k]).value; if (!$('musicField').hidden) d.musicId = $('edMusic').value; d.backdrop = $('edBackdrop').value; return d; }
   touched() { this.clearStatus(); $('edDraft').hidden = true; try { localStorage.setItem(DRAFT, JSON.stringify(this.snapshot())); } catch { /* 途中保存を使えない環境 */ } }
   draft() {
     try {
@@ -98,6 +99,7 @@ export class Editor {
     if (first) { first.focus(); first.scrollIntoView({ block: 'center' }); return null; }
     card.news = checkNews(card.news, this.config.limits, full); if (!card.news) return null;
     if (!$('musicField').hidden) card.musicId = $('edMusic').value;
+    card.backdrop = $('edBackdrop').value;
     return card;
   }
   clearStatus() { $('edStatus').textContent = ''; $('edUrl').hidden = true; }
@@ -111,7 +113,7 @@ export class Editor {
     const t = this.config.audio.tracks.find((x) => x.id === card.musicId), locale = this.locale(), key = JSON.stringify([card, locale]), buttons = [$('edShare'), $('edCopy')];
     buttons.forEach((b) => { b.disabled = true; }); $('edStatus').textContent = this.c.logging;
     try {
-      const url = await saveCard(card, locale, t ? t.label[locale] ?? t.id : card.musicId, this.config);
+      const url = await saveCard(card, locale, (t ? t.label[locale] ?? t.id : card.musicId) + (card.backdrop === BACKDROPS[0] ? '' : '／' + this.c['backdrop_' + card.backdrop]), this.config);
       this.saved.set(key, url); this.clearStatus(); this.dropDraft(); return url;
     } catch { $('edStatus').textContent = this.c.logFailed; return null; } finally { buttons.forEach((b) => { b.disabled = false; }); }
   }

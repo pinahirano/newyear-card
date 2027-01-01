@@ -1,6 +1,6 @@
 // 全体の進行。時計を1つだけ持ち、状態と経過ミリ秒からすべての見た目を決める。
 import { loadConfig, fill, cellsOf, withName } from './config.js';
-import { FETE } from './fete.js';
+import { FETE, fujiAt } from './fete.js';
 import { cardId, fetchCard } from './share.js';
 import { CardAudio } from './audio.js';
 import { Editor } from './editor.js';
@@ -14,7 +14,7 @@ import { closeUp } from './closing.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
-const ui = Object.fromEntries(['app', 'stage', 'drones', 'intro', 'introLine', 'confetti', 'opening', 'startBtn', 'tapNext', 'when', 'live', 'title', 'message', 'signature', 'signatureText', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'drumBtn', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
+const ui = Object.fromEntries(['app', 'stage', 'drones', 'intro', 'introLine', 'confetti', 'opening', 'startBtn', 'tapNext', 'when', 'live', 'title', 'message', 'signature', 'signatureText', 'credit', 'audioBtn', 'langBtn', 'langMenu', 'previewBack', 'drumBtn', 'veil', 'loading', 'toast'].map((id) => [id, $(id)]));
 
 const config = await loadConfig();
 const tm = config.timingMs;
@@ -40,7 +40,7 @@ const demo = () => Math.max(stage.sets.run.out + 3400, stage.sets.run.end) + 100
 /** ドローンが1周したら、ロケットが来てロボットが演技をする。現れてからのミリ秒（いないときは -1） */
 const running = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); return t >= 0 && t < demo() ? t : -1; };      // 登場は1回だけ
 /** 門松が現れる時刻。ドローンの周の切れ目に合わせる。曲がその前に終わるカードでは、着陸と花火を見せられるように早める。一度現れたら動かさない */
-let feteAt = -1;
+let feteAt = -1, credit = '';
 function feteFrom() {
   if (feteAt >= 0) return feteAt; if (clock.g0 < 0 || !lap) return Infinity;
   const base = clock.g0 + readyAt(), one = lap + tm.droneShow.morph, first = reduced ? 0 : demo(), at = base + Math.max(first, Math.min(one * Math.ceil(demo() / one), end ? end.at - base - FETE.show : Infinity)); if (clock.now >= at) feteAt = at; return at;
@@ -215,7 +215,7 @@ function applyText() {
     const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = d.localeName; b.lang = id; b.setAttribute('aria-current', String(id === locale));
     b.addEventListener('click', () => { locale = id; closeLang(); applyText(); layout(); ui.langBtn.focus(); }); li.append(b); return li;
   }));
-  stage.setSign(card.newsTitle); paintAudio();
+  stage.setSign(card.newsTitle); stage.setBackdrop(card.backdrop); credit = c['credit_' + card.backdrop] ?? ''; set(ui.credit, credit); paintAudio();
 }
 function closeLang() { ui.langMenu.hidden = true; if (ui.langBtn.hasAttribute('aria-expanded')) ui.langBtn.setAttribute('aria-expanded', 'false'); }
 ui.langBtn.addEventListener('click', () => { if (Object.keys(config.copy).length < 2) { openForm(true); return; } const o = ui.langMenu.hidden; ui.langMenu.hidden = !o; ui.langBtn.setAttribute('aria-expanded', String(o)); });
@@ -272,6 +272,8 @@ function paint() {
   const v = view(); if (opening.draw(v, tm)) stage.render(v); confetti.draw(clock.now); drones.render(v, tm, stage.pad); paintDate(); placeDrum();
   const { T, G } = v, g = tm.finale;
   ui.veil.style.opacity = Math.max(clock.t0 < 0 ? 1 : 1 - smooth(T, 0, 600), reducedVeil(v, tm));
+  // 許諾の表示。くまモンが出ている間だけ出す
+  { const a = credit ? fujiAt(v.fete, reduced) : 0; ui.credit.style.opacity = a; ui.credit.style.visibility = a > 0 ? 'visible' : 'hidden'; }
   // ドローンで描けない環境では、その場面の文字をふつうに出す
   const now = G < 0 ? null : drones.showing(v.D, tm), f = now && shots[now.i]; ui.signature.classList.toggle('plain', !!f?.plain);
   if (f?.plain) { ui.signature.textContent = f.L.lines.join('\n'); ui.signature.style.fontSize = f.L.size + 'px'; }

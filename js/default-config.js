@@ -9,6 +9,7 @@ export default {
     "title": "Happy New Year",
     "message": "今年もよろしくお願いします",
     "musicId": "hata",
+    "backdrop": "fuji",
     "newsTitle": "New Year Message",
     "news": [
       {
@@ -83,6 +84,10 @@ export default {
       "titleLabel": "見出し",
       "messageLabel": "最後の画面のメッセージ",
       "musicLabel": "音楽",
+      "backdropLabel": "最後の背景",
+      "backdrop_fuji": "富士山",
+      "backdrop_kumamon": "くまモン",
+      "credit_kumamon": "©2010熊本県くまモン#38506",
       "preview": "プレビュー",
       "panelCheck": "パネル確認",
       "back": "戻る",

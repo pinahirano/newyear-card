@@ -43,6 +43,8 @@ button{cursor:pointer;background:none;border:0;touch-action:manipulation}
 /* 挨拶と署名 */
 #greeting{top:0;opacity:0;visibility:hidden;transition:opacity .65s}
 [data-greet] #greeting{opacity:1;visibility:visible}
+/* くまモンの許諾番号 */
+#credit{position:absolute;z-index:2;right:calc(12px + var(--sr));bottom:calc(8px + var(--sb));margin:0;font-size:11px;line-height:1.3;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000;pointer-events:none;opacity:0;visibility:hidden}
 #signature{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);text-align:center;line-height:1.12;pointer-events:none;opacity:0}
 
 /* 右上 */

@@ -12,6 +12,9 @@ const TIMING = {
   finale: ['gate', 'pullBack', 'signature', 'greeting'],
 };
 export const CARD_KEYS = ['recipient', 'sender', 'introLine', 'title', 'message', 'newsTitle', 'musicId'];
+/** 最後の背景。先頭が標準 */
+export const BACKDROPS = ['fuji', 'kumamon'];
+export const backdropOf = (v) => (BACKDROPS.includes(v) ? v : BACKDROPS[0]);
 export const TEXT_KEYS = ['recipient', 'sender', 'introLine', 'title', 'message', 'newsTitle'];
 /** 十大ニュース1件の項目名と、文字数の上限（limits）の名前 */
 export const NEWS_KEYS = { headline: 'newsHeadline', date: 'newsDate' };
@@ -54,6 +57,8 @@ export function validateConfig(c) {
   }
   for (const k of CARD_KEYS) need(typeof c.card[k] === 'string', `card.${k} は文字列にしてください`);
   for (const k of ['sender', 'title', 'message', 'newsTitle']) need(String(c.card[k] ?? '').trim() !== '', `card.${k} は必須です`);
+
+  need(BACKDROPS.includes(c.card.backdrop), `card.backdrop は ${BACKDROPS.join(' / ')} のいずれかです`);
 
   const a = c.audio;
   need(typeof a.enabled === 'boolean', 'audio.enabled は true / false です');

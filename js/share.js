@@ -1,18 +1,20 @@
 // 番号だけのリンク（#k7Qm2XpA）。内容は保存先（config.log.url）にあり、リンクには8文字の番号だけが入る。
-import { CARD_KEYS, TEXT_KEYS, checkNews, checkText, normalizeText } from './config.js';
+import { BACKDROPS, CARD_KEYS, TEXT_KEYS, backdropOf, checkNews, checkText, normalizeText } from './config.js';
 
 const sameKeys = (o, keys) => { const k = Object.keys(o); return k.length === keys.length && keys.every((x) => Object.hasOwn(o, x)); };
 
+/* 最後の背景は、曲のIDの後ろに「+kumamon」の形で付けて保存する（標準の富士山なら付けない）。保存用プログラムは決まった項目だけを保存するので、項目を増やさずに済ませる */
+const pack = (card) => card.musicId + (backdropOf(card.backdrop) === BACKDROPS[0] ? '' : '+' + card.backdrop);
 /** 保存先から届いた内容が、カードとして正しいかを確かめる。 */
 export function checkCard(d, config) {
   try {
     if (typeof d.locale !== 'string' || !Object.hasOwn(config.copy, d.locale)) throw 0;
-    if (!d.card || typeof d.card !== 'object' || !sameKeys(d.card, [...CARD_KEYS, 'news'])) throw 0;
+    if (!d.card || typeof d.card !== 'object' || !sameKeys({ ...d.card, backdrop: '' }, [...CARD_KEYS, 'news', 'backdrop'])) throw 0;
     const card = {};
     for (const k of CARD_KEYS) if (typeof d.card[k] !== 'string') throw 0;
     for (const k of TEXT_KEYS) { card[k] = normalizeText(d.card[k]); if (checkText(k, card[k], config.limits)) throw 0; }
     // 未知の曲IDだけが問題なら、文面は残して無音にする
-    card.musicId = config.audio.tracks.some((t) => t.id === d.card.musicId) ? d.card.musicId : 'silent';
+    const [music, scene] = d.card.musicId.split('+'); card.musicId = config.audio.tracks.some((t) => t.id === music) ? music : 'silent'; card.backdrop = backdropOf(scene ?? d.card.backdrop);
     const l = config.limits; card.news = checkNews(d.card.news, { ...l, newsHeadline: { ...l.newsHeadline, maxChars: l.newsHeadline.maxChars * 2 } }, true);      // 半角2文字を1マスに数えていたころのカードも開けるようにする
     if (!card.news) throw 0;
     return { card, locale: d.locale };
@@ -36,7 +38,7 @@ async function call(url, options, ms) {
 }
 /** 保存できたときだけリンクを返す。できなければ例外。 */
 export async function saveCard(card, locale, music, config) {
-  const { recipient, sender, introLine, title, message, newsTitle, musicId } = card, news = card.news.map(({ rank, headline, date }) => ({ rank, headline, date }));
+  const { recipient, sender, introLine, title, message, newsTitle } = card, musicId = pack(card), news = card.news.map(({ rank, headline, date }) => ({ rank, headline, date }));
   const d = await call(config.log.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ card: { recipient, sender, introLine, title, message, newsTitle, musicId, news }, locale, music }) }, 20000);
   if (!ID.test(d.id)) throw new Error('番号が正しくありません');
   const u = new URL(location.href); u.search = ''; u.hash = d.id; return u.href;
