@@ -4,7 +4,7 @@ import { HIP, foot, playing, walkAt } from './entrance.js';
 import { morphAt, robotAt } from './robot.js';
 import { dogAt } from './dog.js';
 import { ROCKET, girth, rocketAt } from './rocket.js';
-import { FIRE_Z, FUJI, PINE, fujiAt, fujiCanvas, fujiSpot, pineAt, pines, sparks } from './fete.js';
+import { FIRE_Z, FUJI, fujiAt, fujiCanvas, fujiSpot, pineAt, pines, sparks } from './fete.js';
 import { parade } from './parade.js';
 import { fillAt, soloAt } from './solo.js';
 import { closingAt } from './closing.js';
@@ -35,18 +35,12 @@ function android(g, q, { beat, bow, hands, side = 0, feet, prop }) {
   prop?.(at, s); hands.forEach(([x, y], i) => limb((i ? 1 : -1) * 0.3 + w, 0.68, x, y));
 }
 
-/** 門松1つ。原点は底の中央。k は1単位あたりの px */
-function kadomatsu(g, k, flip) {
-  const { R, H, bamboo } = PINE, poly = (pts, c) => { g.beginPath(); for (const [x, y] of pts) g.lineTo(x * k, -y * k); g.closePath(); g.fillStyle = c; g.fill(); }, oval = (x, y, a, b, c) => { g.beginPath(); g.ellipse(x * k, -y * k, a * k, b * k, 0, 0, 7); g.fillStyle = c; g.fill(); };
-  for (const [bx, , r, h] of bamboo) { const x = bx * flip, q = g.createLinearGradient((x - r) * k, 0, (x + r) * k, 0); q.addColorStop(0, '#3c7d26'); q.addColorStop(0.4, '#86cf5a'); q.addColorStop(1, '#357322'); poly([[x - r, H * 0.8], [x + r, H * 0.8], [x + r, h], [x - r, h]], q); for (let y = H + 0.42; y < h - r * 1.75 - 0.12; y += 0.62) poly([[x - r, y - 0.02], [x + r, y - 0.02], [x + r, y + 0.03], [x - r, y + 0.03]], '#d5e6a4'); oval(x, h, r, r * 1.75, '#fbf3cf'); oval(x, h, r * 0.6, r * 1.05, '#b99e5c'); }
-  const w = g.createLinearGradient(-R * k, 0, R * k, 0); w.addColorStop(0, '#a98440'); w.addColorStop(0.4, '#e9c97c'); w.addColorStop(1, '#a07a38'); poly([[-R, 0], [R, 0], [R * 0.94, H], [-R * 0.94, H]], w); for (const y of [0.2, 0.27, 0.5, 0.57, 0.8]) poly([[-R, y - 0.025], [R, y - 0.025], [R, y + 0.025], [-R, y + 0.025]], '#f7ebc4');
-  g.lineWidth = Math.max(1, 0.022 * k); for (const [i, [x, y, a, n]] of [[-0.42, H + 0.02, 2.5, 13], [0, H + 0.02, 1.57, 13], [0.42, H + 0.02, 0.64, 13], [-0.34, 1.4, 2.3, 11], [0.36, 1.3, 0.9, 11]].entries()) { g.strokeStyle = i % 2 ? '#2f9a49' : '#1f7a35'; g.beginPath(); for (let j = 0; j < n; j++) { const t = a + (j / (n - 1) - 0.5) * 2.3, L = 0.46 + 0.1 * (j % 3); g.moveTo(x * flip * k, -y * k); g.lineTo((x + Math.cos(t) * L) * flip * k, -(y + Math.sin(t) * L) * k); } g.stroke(); }
-  for (let i = 0; i < 11; i++) oval(flip * (0.36 + 0.15 * Math.cos(i * 2.4) * Math.sqrt(i / 11)), H + 0.3 + 0.19 * Math.sin(i * 2.4) * Math.sqrt(i / 11), 0.05, 0.05, '#e4242f'); for (const [x, y, c] of [[-0.42, 1.2, '#fff7f2'], [-0.16, 1.1, '#e4242f'], [-0.32, 1.42, '#e4242f']]) { for (let i = 0; i < 5; i++) oval(flip * x + Math.cos(i * 1.257) * 0.06, y + Math.sin(i * 1.257) * 0.06, 0.05, 0.05, c); oval(flip * x, y, 0.03, 0.03, '#e6b53e'); }
-}
+/** 門松1つ。3D の門松（js/kadomatsu.js）を正面から写した絵を置く。原点は底の中央、k は1単位あたりの px。絵の範囲は横 -1.2〜1.2、高さ -0.5〜3.9 */
+function kadomatsu(g, img, k, flip) { if (!img.complete || !img.naturalWidth) return; g.save(); g.scale(flip, 1); g.drawImage(img, -1.2 * k, -3.9 * k, 2.4 * k, 4.4 * k); g.restore(); }
 
 export class Stage2D {
-  constructor(canvas, config, { reduced }) { this.c = canvas; this.g = canvas.getContext('2d'); this.tm = config.timingMs; this.style = config.style; this.reduced = reduced; this.board = new Board(config.style); this.board.setScale(0.7); }
-  async prepare() {}
+  constructor(canvas, config, { reduced }) { this.c = canvas; this.g = canvas.getContext('2d'); this.tm = config.timingMs; this.style = config.style; this.reduced = reduced; this.board = new Board(config.style); this.board.setScale(0.7); this.pine = new Image(); this.pine.src = './assets/kadomatsu.webp'; }
+  async prepare() { this.fuji = fujiCanvas(); }
   lower() { return false; }
   raise() { return false; }
   setSign(t) { this.sign = signCanvas(t, this.style); }
@@ -104,7 +98,7 @@ export class Stage2D {
     pines(sets).forEach((o, i) => { const r = pineAt(v.fete, i, sets, calm); if (!r) return; const q = P(o.x, RISER.y + r.y, o.z), f0 = P(o.x, RISER.y, o.z), k = q.s * o.k, soft = (x, y, rad, c, a) => { const e = g.createRadialGradient(x, y, 0, x, y, rad); e.addColorStop(0, `rgba(${c},${a})`); e.addColorStop(1, `rgba(${c},0)`); g.fillStyle = e; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); };
       g.save(); g.beginPath(); g.rect(0, 0, w, f0.y + 0.1 * k); g.clip(); g.translate(q.x, q.y); g.rotate(-r.sway);
       if (r.flame > 0.01) { const f = r.flame * (1 + 0.12 * Math.sin(v.fete / 23 + i)), cone = (a, L, c) => { g.beginPath(); g.moveTo(-a * k, 0); g.lineTo(a * k, 0); g.lineTo(0, L * f * k); g.closePath(); g.fillStyle = c; g.fill(); }; g.globalCompositeOperation = 'lighter'; soft(0, 0.3 * k, 1.5 * k, '255,190,100', 0.7 * r.flame); cone(0.42, 2.1, 'rgba(255,154,46,.75)'); cone(0.24, 1.3, 'rgba(255,243,176,.9)'); g.globalCompositeOperation = 'source-over'; }
-      kadomatsu(g, k, i ? -1 : 1); g.restore();
+      kadomatsu(g, this.pine, k, i ? -1 : 1); g.restore();
       if (r.dust > 0 && r.dust < 1) { const e = 1 - (1 - r.dust) ** 2; for (let j = 0; j < 8; j++) { const a = j * 2.399; soft(f0.x + Math.cos(a) * (0.6 + 1.7 * e) * k, f0.y - (0.15 + 0.4 * e) * k + Math.sin(a) * 0.2 * k, (0.45 + 0.8 * e) * k, '223,242,230', 0.4 * Math.min(1, r.dust / 0.12) * (1 - r.dust)); } } });
     const metal = morphAt(v.run, sets) >= 0.5, bt = playing(S, tm, calm) ? v.beat : 0.5, dt = playing(S, tm, calm, 'drum') ? v.beat : 0.5;
     /** 定位置に着くまでは歩く姿、着いたら q の位置で演奏する姿を描く */

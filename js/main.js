@@ -68,6 +68,10 @@ const cues = [
   ['S', () => tm.start.music, () => audio.cue('board')],      // 羊が全員定位置につき、演奏を始める瞬間
   ['G', () => 0, () => { audio.duck(false); }],
   ['G', () => tm.finale.gate, () => { if (!reduced) audio.effect('launch'); }],      // ドローンが飛び立つ
+  // ロケットと門松のエンジン音。着陸や浮き上がる時刻は、絵の動きに合わせて音の中に作ってある
+  ['run', () => 0, () => audio.effect('land')],
+  ['run', () => stage.sets.ship.go - 450, () => audio.effect('takeoff')],
+  ['fete', () => 0, () => { if (!reduced) audio.effect('pines'); }],
   ['G', () => tm.finale.music, () => audio.cue('finale')],      // ドローンが見出しを描き終えてから
   ['G', () => tm.finale.signature, () => { ui.signatureText.hidden = false; burst(160); nextBits = clock.now + 1; }],
   ['G', () => tm.finale.greeting, () => { document.body.dataset.greet = ''; }],

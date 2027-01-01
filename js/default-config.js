@@ -195,6 +195,21 @@ export default {
         "src": "./audio/launch.m4a",
         "volume": 0.22,
         "duck": false
+      },
+      "land": {
+        "src": "./audio/land.m4a",
+        "volume": 0.42,
+        "duck": false
+      },
+      "takeoff": {
+        "src": "./audio/takeoff.m4a",
+        "volume": 0.38,
+        "duck": false
+      },
+      "pines": {
+        "src": "./audio/pines.m4a",
+        "volume": 0.38,
+        "duck": false
       }
     }
   },

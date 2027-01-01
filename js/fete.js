@@ -16,23 +16,48 @@ export function pineAt(t, i, set, calm = false) {
 }
 
 /** 富士山。cy: 裾の高さ / w, h: 幅と高さ / z: 奥行き。rise: 浮かび上がる度合い 0〜1 */
-export const fujiSpot = (set) => (set.narrow ? { x: -0.3, y: RISER.y - 1.6, w: 25, h: 8.2, z: -13.8 } : { x: 0, y: RISER.y - 1.6, w: 33, h: 7.7, z: -13.8 });
+export const fujiSpot = (set) => (set.narrow ? { x: -0.3, y: RISER.y - 0.3, w: 25, h: 6.9, z: -13.8 } : { x: 0, y: RISER.y - 0.3, w: 31, h: 6.4, z: -13.8 });
 export const fujiAt = (t, calm = false) => (t >= 0 ? (calm ? smooth(t, 0, 600) : smoother(t, ...FETE.fuji)) : 0);
-/** 山の輪郭。x は中央からの距離 0〜1、戻り値は高さ 0〜1。頂は平らで、裾へ向かってなだらかになる */
-const slope = (x) => { const a = Math.abs(x), top = 0.042; return a < top ? 1 - 0.018 * (1 + Math.cos(x * 190)) * 0.5 : Math.pow(1 - (a - top) / (1 - top), 1.75); };
-/** 富士山の影の絵。幅 w、高さは w の0.4倍で、山は下の0.3倍ぶん。上は後ろの光 */
+/** 富士山の絵。幅 w、高さは w の0.4倍で、山は下の0.77倍ぶん。上は後ろの光 */
 export const FUJI = { tall: 0.4, part: 0.77 };
-export function fujiCanvas(w = 1024) {
-  const c = document.createElement('canvas'), h = w * FUJI.tall, m = h * FUJI.part; c.width = w; c.height = h; const g = c.getContext('2d'), N = 240, y = (x) => h - m * slope(x), path = () => { g.beginPath(); g.moveTo(0, h); for (let i = 0; i <= N; i++) { const x = (i / N) * 2 - 1; g.lineTo((i / N) * w, y(x)); } g.lineTo(w, h); g.closePath(); };
+/** なめらかな乱数の模様。0〜1 */
+function noise(seed) {
+  const r = rng(seed), T = new Float32Array(65536); for (let i = 0; i < T.length; i++) T[i] = r(); const at = (i, j) => T[((j & 255) << 8) | (i & 255)];
+  return (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), p = at(i, j), q = at(i, j + 1); return (p + (at(i + 1, j) - p) * a) * (1 - b) + (q + (at(i + 1, j + 1) - q) * a) * b; };
+}
+/** 山の地形を計算し、左上からの朝の光を当てて正面から描く。尾根と沢は頂から放射状に走り、雪は沢に沿って低くまで残る */
+function mountain(W, M) {
+  const n = noise(27), N = 190, top = 0.036, c = document.createElement('canvas'), H = M + 6; c.width = W; c.height = H; const g = c.getContext('2d'), img = g.createImageData(W, H), D = img.data;
+  const Z = Float32Array.from({ length: N }, (_, j) => 1.02 * Math.pow(1 - j / (N - 1), 1.6) - 0.02), hs = new Float32Array(W * N), vs = new Float32Array(W * N);      // Z: 手前から奥へ。頂の近くほど細かい
+  for (let i = 0; i < W; i++) {
+    const x = (i / (W - 1)) * 2 - 1;
+    for (let j = 0; j < N; j++) {
+      const z = Z[j], r = Math.hypot(x, z); if (r >= 1) continue; const t0 = Math.atan2(z + 0.02, x), th = t0 + 0.13 * (n(r * 4, 3 + t0 * 2.2) - 0.5) + 0.035 * (n(r * 15, 60 + t0 * 6) - 0.5), k = clamp((r - top) / (1 - top));
+      let v = 0, amp = 0.5; for (const [f, d] of [[4.6, 1.8], [10.5, 3.6], [22, 7], [44, 15]]) { v += amp * (1 - Math.abs(2 * n(th * f + 40, r * d + f) - 1)) * (f < 30 ? 1 : smooth(r, 0.16, 0.5)); amp *= 0.55; }      // 尾根 1 〜 沢 0
+      const rough = n(x * 34, z * 34) * 0.65 + n(x * 80, z * 80) * 0.35, rim = 1 - 0.022 * n(th * 2.2 + 9, 5) - 0.01 * n(th * 9, 1);
+      hs[i * N + j] = rim * Math.pow(1 - k, 1.95) + (v - 0.55) * 0.125 * smooth(r, 0.03, 0.26) * Math.pow(1 - r, 1.3) + (rough - 0.5) * 0.012 * (1 - r); vs[i * N + j] = v + (rough - 0.5) * 0.35;
+    }
+  }
+  const px = 2 / (W - 1), L = [-0.79, 0.42, 0.44], out = [0, 0, 0], prev = [0, 0, 0];
+  for (let i = 0; i < W; i++) {
+    const l = Math.max(0, i - 1) * N, q = Math.min(W - 1, i + 1) * N, o = i * N; let high = 0; prev.fill(0);
+    for (let j = 1; j < N; j++) {
+      const h = hs[o + j]; if (h <= 0) continue; const nx = -((hs[q + j] - hs[l + j]) / (2 * px)) * 0.95, nz = -((hs[o + j] - hs[o + j - 1]) / (Z[j] - Z[j - 1])) * 0.95, len = Math.hypot(nx, 1, nz), sun = Math.max(0, (nx * L[0] + L[1] + nz * L[2]) / len), v = vs[o + j];
+      const snow = smooth(h + (0.56 - v) * 0.42, 0.44, 0.53), wood = 1 - smooth(h + (v - 0.5) * 0.14, 0.14, 0.27), haze = 0.62 * (1 - smooth(h, 0, 0.3)), sky = 0.5 + 0.5 / len;
+      for (let m = 0; m < 3; m++) { const rock = [0.115, 0.118, 0.165][m] * (0.7 + 0.6 * v), body = rock + ([0.045, 0.105, 0.085][m] - rock) * wood, base = body + ([0.86, 0.9, 0.95][m] - body) * snow, lit = base * ([0.25, 0.34, 0.46][m] * sky + [1.02, 0.86, 0.66][m] * sun); out[m] = 255 * Math.pow(Math.min(1, lit + ([0.1, 0.27, 0.19][m] - lit) * haze), 1 / 2.2); }
+      const y = h * M; if (y > high) { for (let t = Math.floor(high); t <= y && t < H; t++) { const u = clamp((t - high) / Math.max(1, y - high)), d = ((H - 1 - t) * W + i) * 4; for (let m = 0; m < 3; m++) D[d + m] = prev[m] + (out[m] - prev[m]) * u; D[d + 3] = 255 * Math.min(1, y - t + 0.001 + (t < high ? 1 : 0)); } high = y; }
+      for (let m = 0; m < 3; m++) prev[m] = out[m];
+    }
+  }
+  g.putImageData(img, 0, 0); return c;
+}
+export function fujiCanvas(w = 1400) {
+  const c = document.createElement('canvas'), h = Math.round(w * FUJI.tall), m = Math.round(h * FUJI.part); c.width = w; c.height = h; const g = c.getContext('2d');
   // 山の後ろの、夜明け前のような光
-  g.save(); g.translate(w / 2, h * 0.62); g.scale(1, 0.62); const q = g.createRadialGradient(0, 0, 0, 0, 0, w * 0.36); q.addColorStop(0, 'rgba(255,226,150,.75)'); q.addColorStop(0.45, 'rgba(190,240,150,.34)'); q.addColorStop(1, 'rgba(120,230,150,0)'); g.fillStyle = q; g.fillRect(-w / 2, -h, w, h * 2); g.restore();
-  // 山の影。左右の端は、幕へ溶け込ませる
-  const f = g.createLinearGradient(0, h - m, 0, h); f.addColorStop(0, '#0b2b33'); f.addColorStop(0.5, '#06201f'); f.addColorStop(1, '#03140f'); path(); g.fillStyle = f; g.fill();
-  // 雪。下の縁は、尾根と沢でぎざぎざになる
-  g.save(); path(); g.clip(); const r = rng(27), n = 24; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0); g.lineTo(w, h - m * 0.7); for (let i = n; i >= 0; i--) { const x = w / 2 + ((i + (r() - 0.5) * 0.7) / n * 2 - 1) * w * 0.17, d = i % 2 ? 0.1 + r() * 0.08 : 0.17 + r() * 0.17; g.lineTo(x, h - m * (1 - d - 0.12)); } g.closePath(); const s = g.createLinearGradient(0, h - m, 0, h - m * 0.55); s.addColorStop(0, 'rgba(236,250,246,.95)'); s.addColorStop(1, 'rgba(150,200,196,.55)'); g.fillStyle = s; g.fill(); g.restore();
-  // 裾には、薄いもや
-  { const k = g.createLinearGradient(0, h - m * 0.62, 0, h - m * 0.12); k.addColorStop(0, 'rgba(110,210,150,0)'); k.addColorStop(1, 'rgba(110,210,150,.42)'); path(); g.fillStyle = k; g.fill(); }
-  path(); g.lineWidth = w * 0.0022; g.strokeStyle = 'rgba(255,240,190,.55)'; g.stroke();
+  g.save(); g.translate(w / 2, h * 0.62); g.scale(1, 0.62); const q = g.createRadialGradient(0, 0, 0, 0, 0, w * 0.36); q.addColorStop(0, 'rgba(255,214,150,.62)'); q.addColorStop(0.45, 'rgba(200,232,160,.28)'); q.addColorStop(1, 'rgba(120,230,150,0)'); g.fillStyle = q; g.fillRect(-w / 2, -h, w, h * 2); g.restore();
+  const k = mountain(w, m); g.drawImage(k, 0, h - k.height);
+  // 山腹にたなびく薄い雲
+  const r = rng(5); for (let i = 0; i < 26; i++) { const x = w * (0.16 + 0.68 * r()), y = h - m * (0.1 + 0.2 * r()), a = w * (0.05 + 0.09 * r()); g.save(); g.translate(x, y); g.scale(1, 0.09 + 0.05 * r()); const e = g.createRadialGradient(0, 0, 0, 0, 0, a); e.addColorStop(0, 'rgba(214,240,224,.2)'); e.addColorStop(1, 'rgba(214,240,224,0)'); g.fillStyle = e; g.fillRect(-a, -a, a * 2, a * 2); g.restore(); }
   g.globalCompositeOperation = 'destination-in'; const e = g.createLinearGradient(0, 0, w, 0); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(0.16, '#000'); e.addColorStop(0.84, '#000'); e.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = e; g.fillRect(0, 0, w, h); return c;
 }
 
