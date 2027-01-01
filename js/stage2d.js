@@ -5,6 +5,7 @@ import { morphAt, robotAt } from './robot.js';
 import { dogAt } from './dog.js';
 import { ROCKET, girth, rocketAt } from './rocket.js';
 import { FIRE_Z, FUJI, fujiAt, fujiCanvas, fujiSpot, pineAt, pines, sparks } from './fete.js';
+import { VINE, glintCanvas, glints, vineImage, vineSpot } from './vineyard.js';
 import { KUMA, kumaAt, kumaGlow, kumaImages, kumaSpot } from './kumamon.js';
 import { parade } from './parade.js';
 import { fillAt, soloAt } from './solo.js';
@@ -41,7 +42,12 @@ function kadomatsu(g, img, k, flip) { if (!img.complete || !img.naturalWidth) re
 
 export class Stage2D {
   constructor(canvas, config, { reduced }) { this.c = canvas; this.g = canvas.getContext('2d'); this.tm = config.timingMs; this.style = config.style; this.reduced = reduced; this.board = new Board(config.style); this.board.setScale(0.7); this.pine = new Image(); this.pine.src = './assets/kadomatsu.webp'; }
-  setBackdrop(id) { this.backdrop = id; if (id === 'kumamon') this.bear = kumaImages(); }
+  setBackdrop(id) { this.backdrop = id; if (id === 'kumamon') this.bear = kumaImages(); if (id === 'vineyard') this.vine = vineImage(); }
+  /** 葡萄畑と、粒の輝き */
+  vineyard(P, t, peak, calm) {
+    const g = this.g, o = vineSpot(this.sets), q = P(o.x, o.y - 0.9 * (1 - peak), o.z), H = o.h * q.s, W = (H * VINE.w) / VINE.h; this.star ??= glintCanvas();
+    g.globalAlpha = peak; g.drawImage(this.vine, q.x - W / 2, q.y - H, W, H); if (!calm) { g.save(); g.globalCompositeOperation = 'lighter'; glints(t, this.sets, (i, x, y, s, a, turn) => { g.save(); g.translate(q.x + x * H, q.y - y * H); g.rotate(-turn); g.globalAlpha = a; g.drawImage(this.star, (-s * H) / 2, (-s * H) / 2, s * H, s * H); g.restore(); }); g.restore(); } g.globalAlpha = 1;
+  }
   /** くまモン。後ろの光、体、腕の順に描く */
   kumamon(P, t, peak, calm) {
     const g = this.g, o = kumaSpot(this.sets), p = kumaAt(t, calm), q = P(o.x, o.y, o.z), H = o.h * q.s, k = H / KUMA.h, R = H * 1.05, { body, arm } = this.bear; this.halo ??= kumaGlow();
@@ -67,7 +73,7 @@ export class Stage2D {
     const peak = fujiAt(v.fete, calm); if (peak > 0) {
       g.fillStyle = `rgba(2,16,12,${0.45 * peak})`; g.fillRect(0, 0, w, hz + 2);
       if (!calm) { g.globalCompositeOperation = 'lighter'; sparks(v.fete, v.feteStop, sets.narrow, (x, y, s, c, a) => { if (a < 0.02) return; const q = P(x, y, FIRE_Z); g.globalAlpha = a; g.fillStyle = `rgb(${c})`; g.beginPath(); g.arc(q.x, q.y, Math.max(0.8, s * 0.2 * q.s), 0, 7); g.fill(); }); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
-      if (this.backdrop === 'kumamon') this.kumamon(P, v.fete, peak, calm); else { const o = fujiSpot(sets), q = P(o.x, o.y - 0.9 * (1 - peak), o.z), W = o.w * q.s, H = (o.h / FUJI.part) * q.s; g.globalAlpha = peak; g.drawImage(this.fuji ??= fujiCanvas(), q.x - W / 2, q.y - H, W, H); g.globalAlpha = 1; }
+      if (this.backdrop === 'kumamon') this.kumamon(P, v.fete, peak, calm); else if (this.backdrop === 'vineyard') this.vineyard(P, v.fete, peak, calm); else { const o = fujiSpot(sets), q = P(o.x, o.y - 0.9 * (1 - peak), o.z), W = o.w * q.s, H = (o.h / FUJI.part) * q.s; g.globalAlpha = peak; g.drawImage(this.fuji ??= fujiCanvas(), q.x - W / 2, q.y - H, W, H); g.globalAlpha = 1; }
     }
     const open = G < 0 ? 0 : smooth(G, fi.gate - 250, fi.gate + 500) * lerp(1, 0.1, smooth(G, fi.signature, fi.signature + 2500));
     { const m = this.pad = launchPad(p, w, h, sets), R = 6 * m.s; if (open) { const q = g.createRadialGradient(m.x, m.edge, 0, m.x, m.edge, R); q.addColorStop(0, `rgba(200,255,170,${0.55 * open})`); q.addColorStop(1, 'rgba(120,255,120,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = q; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; } }

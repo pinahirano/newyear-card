@@ -87,6 +87,7 @@ export default {
       "backdropLabel": "最後の背景",
       "backdrop_fuji": "富士山",
       "backdrop_kumamon": "くまモン",
+      "backdrop_vineyard": "葡萄畑",
       "credit_kumamon": "©2010熊本県くまモン#38506",
       "preview": "プレビュー",
       "panelCheck": "パネル確認",
