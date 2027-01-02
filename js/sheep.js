@@ -119,12 +119,12 @@ export class SheepBand {
   }
 
   /** S: 「スタート」からの時間 / set: 画面に合わせた配置 / hush: 演奏をやめる度合い 0〜1 / O: 締めくくりが始まってからの時間 */
-  update(beat, now, calm, S, set, tm, shape = 0, solo = 0, hush = 0, O = -1) {
+  update(beat, now, calm, S, set, tm, shape = 0, solo = 0, hush = 0, O = -1, M = S - tm.start.music) {
     tint(shape); for (const s of [this.piano, this.guitar, this.bass, this.drum, this.conga, ...this.chorus]) s.morph(shape);
-    const begun = playing(S, tm, calm), first = playing(S, tm, calm, 'drum'), all = [['piano', this.piano, 0], ['guitar', this.guitar, 0], ['bass', this.bass, 0], ['drum', this.drum, this.drum.group.parent.position.x], ['conga', this.conga, this.conga.group.parent.position.x], ...this.chorus.map((c, i) => ['chorus' + i, c, c.group.parent.position.x])];
+    const begun = playing(M, calm), first = playing(M, calm, 'drum'), all = [['piano', this.piano, 0], ['guitar', this.guitar, 0], ['bass', this.bass, 0], ['drum', this.drum, this.drum.group.parent.position.x], ['conga', this.conga, this.conga.group.parent.position.x], ...this.chorus.map((c, i) => ['chorus' + i, c, c.group.parent.position.x])];
     // 構えるのは、音楽の始まる直前
     for (const [who, s] of all) { s.play = calm ? 1 : smooth(S, tm.start.music - 420, tm.start.music) * (O >= 0 ? 1 - smooth(O, 0, 700) : 1); s.ready = who === 'guitar' || who === 'bass' ? 1 : s.play; }
-    this.perform(begun > 0 ? lerp(Math.floor(beat) + 0.5, beat, begun) : 0.5, now, calm, begun * (1 - hush), solo * begun, first > 0 ? beat : 0.5, first * (1 - hush), fillAt(calm ? 1e9 : S - tm.start.music));
+    this.perform(begun > 0 ? lerp(Math.floor(beat) + 0.5, beat, begun) : 0.5, now, calm, begun * (1 - hush), solo * begun, first > 0 ? beat : 0.5, first * (1 - hush), fillAt(calm ? 1e9 : M));
     for (const s of this.sticks) s.visible = O < 0;      // ばちは置いていく
     for (const [who, s, dx] of all) { const carry = who === 'guitar' || who === 'bass'; if (O >= 0) s.close(closingAt(who, O, set), dx, carry && (s === this.guitar ? { axe: this.axe, tilt: 0.85, at: [-0.06, 0.32], grip: 0.6 } : { axe: this.bassAxe, tilt: 1, at: [-0.1, 0.3], grip: 0.74 })); else { s.group.visible = true; s.walk(walkAt(who, S, set, tm, calm), dx, carry); } }
   }

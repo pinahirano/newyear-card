@@ -243,7 +243,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     this.rig.position.y = this.rigY + end * (this.sets.narrow ? this.sets.wide.h * 0.12 : 4);      // 最後は、ドローンの文字に重ならない高さへ上げる
     // スポットライト。順に灯り、ゆっくり首を振る
     this.beams.forEach((b, i) => { const on = S < 0 ? 0 : smooth(S - st.lights - Math.abs(i - 3.5) * 170, 0, 260); b.u.on.value = on * lerp(1, 0.6, end) * (1 + u.flash.value * 0.8); b.eye.material.opacity = on * 0.8; b.pivot.rotation.z = (i - 3.5) * -0.05 + (calm ? 0 : 0.2 * Math.sin(now * 0.00042 + i * 1.7)); b.pivot.rotation.x = 0.08 + (calm ? 0 : 0.06 * Math.sin(now * 0.0003 + i)); });
-    this.band.update(v.beat, now, calm, S, this.sets, tm, morphAt(v.run, this.sets), v.solo, v.hush, v.O); robotsAt(v.run, this.sets, v.cue).forEach((p, i) => this.robots[i].update(p)); this.rocket.update(v.run, this.sets);
+    this.band.update(v.beat, now, calm, S, this.sets, tm, morphAt(v.run, this.sets), v.solo, v.hush, v.O, v.M); robotsAt(v.run, this.sets, v.cue).forEach((p, i) => this.robots[i].update(p)); this.rocket.update(v.run, this.sets);
     // 門松、富士山、花火。山が浮かぶと幕を暗くする
     this.wall.uniforms.dim.value *= lerp(1, 0.6, this.fete.update(v.fete, v.feteStop, this.sets, calm, u.px.value));
     // 幕のすぐ手前を、人工衛星がうっすらと横切る

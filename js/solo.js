@@ -11,11 +11,11 @@ export function soloAt(beat) {
   const t = m - 12; return { fret: lerp(0.46, 0.84, smooth(t, 0, 1.4)) - 0.14 * smooth(t, 2, 2.5) + 0.14 * smooth(t, 3, 3.5), bend: 0.4 * smooth(t, 2.4, 2.8) * (1 - smooth(t, 3, 3.4)), pick, arch: 0.35 + 0.2 * smooth(t, 0, 1) * (1 - smooth(t, 3, 4)) };      // 滑り下りて、低い音で締める
 }
 
-// ドラムの出だし。音楽の始まりから1秒だけ、両腕を大きく振り上げて太鼓とシンバルを叩き回し、最後は両手でシンバルを打つ
-const FILL = [[[-330, 'tomL'], [0, 'tomL'], [320, 'tomR'], [620, 'cymbal'], [960, 'cymbal'], [1330, 'cymbal']], [[-330, 'tomR'], [160, 'tomR'], [470, 'tomL'], [960, 'crash'], [1330, 'tomR']]];
+// ドラムの出だし。両腕を振り上げて待ち、曲の最初の音と同時に両手で打つ。そこから1秒だけ、両腕を大きく振り上げて太鼓とシンバルを叩き回し、最後は両手でシンバルを打つ
+const FILL = [[[-110, 'tomL'], [0, 'tomL'], [320, 'tomR'], [620, 'cymbal'], [960, 'cymbal'], [1330, 'cymbal']], [[-110, 'tomR'], [0, 'tomR'], [240, 'tomR'], [470, 'tomL'], [960, 'crash'], [1330, 'tomR']]];
 /** t: 音楽の始まりからのミリ秒。power: 大胆に叩く度合い 0〜1 / arms: 左右のばちの行き先（from から to へ k まで進み、up だけ上がる） / hit: 体の沈み込み */
 export function fillAt(t) {
-  const power = smooth(t, -200, -20) * (1 - smooth(t, 1000, 1300)); if (power <= 0) return { power: 0, arms: [], hit: 0 };
-  const arms = FILL.map((l) => { let i = 0; while (i < l.length - 2 && l[i + 1][0] <= t) i++; const [a, b] = [l[i], l[i + 1]], f = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))); return { from: a[1], to: b[1], k: smooth(f, 0.15, 0.85), up: Math.sin(Math.PI * f) * lerp(0.42, 0.72, smooth(b[0] - a[0], 280, 480)) }; });
+  const power = smooth(t, -420, -140) * (1 - smooth(t, 1000, 1300)); if (power <= 0) return { power: 0, arms: [], hit: 0 };
+  const arms = FILL.map((l) => { let i = 0; while (i < l.length - 2 && l[i + 1][0] <= t) i++; const [a, b] = [l[i], l[i + 1]], f = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))); return { from: a[1], to: b[1], k: smooth(f, 0.15, 0.85), up: i ? Math.sin(Math.PI * f) * lerp(0.42, 0.72, smooth(b[0] - a[0], 280, 480)) : 0.6 * Math.cos(f * Math.PI / 2) }; });
   return { power, arms, hit: 1 - Math.min(1, (arms[0].up + arms[1].up) / 0.7) };
 }

@@ -1,11 +1,11 @@
-// 踊りの「UFO」のポーズに合わせて、空を高速で横切る UFO。1枚の絵を1度だけ描き、3D と簡易表示の両方で使う。
+// 踊りの「UFO」のポーズに合わせて、空を横切る UFO。1枚の絵を1度だけ描き、3D と簡易表示の両方で使う。
 import { lerp, smooth } from './set.js';
 
 /** 通り過ぎる回。[踊りの何カウント目から, 向き（右へ 1、左へ -1）]。手を頭の上へ出す瞬間に、画面の中央へ来る */
-const PASSES = [[0.55, 1], [10.5, -1]], SPAN = 1.15;
+const PASSES = [[-0.6, 1], [9.35, -1]], SPAN = 3.45;
 /** 残像の数と、1つごとの遅れ */
 export const TRAIL = 7;
-const LAG = 0.022;
+const LAG = 0.012;
 
 /** 幅1、高さ0.5 の絵。ガラスの丸屋根と、灯りの並んだ銀の円盤 */
 export function ufoCanvas(w = 512) {
@@ -20,7 +20,7 @@ export function ufoCanvas(w = 512) {
 }
 /** いまの姿と残像（先頭が本体）。run, cue は robotsAt と同じ。x, y: 画面の中の位置（0〜1、左上が原点） / size: 画面の高さに対する幅 / turn: 傾き / alpha: 濃さ。いないときは空 */
 export function ufoAt(run, set, cue, asp) {
-  const { dance, count } = set.run, c = (run - dance - cue) / count, pass = run >= dance && PASSES.find(([a]) => c >= a && c < a + SPAN); if (!pass) return [];
+  const { dance, count } = set.run, c = (run - dance - cue) / count, pass = run >= 0 && PASSES.find(([a]) => c >= a && c < a + SPAN); if (!pass) return [];
   const n = set.narrow, size = n ? 0.34 * asp : 0.22, m = size / asp / 2 + 0.02, out = [];
   for (let i = 0; i <= TRAIL; i++) {
     const k = (c - pass[0]) / SPAN - i * LAG; if (k < 0) break;

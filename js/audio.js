@@ -147,7 +147,13 @@ export class CardAudio {
   get on() { return !this.muted && (this.running || !this.ctx); }
 
   /** BGM の開始の合図（start / board / finale）。 */
-  cue(name) { if (name === this.s.startOn) this.startMusic(); }
+  /** lead: 何ミリ秒後に鳴らし始めるか。早めに予約して、画面の時刻どおりに出す */
+  cue(name, lead = 0) { if (name === this.s.startOn) this.startMusic(0, lead); }
+  /** 曲の最初の音が実際に聞こえた瞬間からのミリ秒（まだなら負）。読み込みを待っている間は -Infinity。曲が流れないときは null */
+  get sounded() {
+    if (!this.running) return null; if (!this.bgm) return this.pending ? -Infinity : null;
+    return (this.ctx.currentTime - this.musicAt - (this.track?.soundSec || 0) - (this.ctx.outputLatency || 0)) * 1000;
+  }
 
   /** いま何拍目か。曲が鳴っていればその拍、なければ1分120拍で進める */
   beat(now) {
@@ -220,11 +226,11 @@ export class CardAudio {
   /** 名前を指定して効果音を止める */
   cut(...names) { this.cutAt = performance.now(); for (const n of this.live) if (names.includes(n.name)) { n.until = 0; this.fade(n, 40); } this.balance(); }
 
-  /** at: 曲の何秒目から始めるか */
-  async startMusic(at = 0) {
+  /** at: 曲の何秒目から始めるか / lead: 何ミリ秒後に始めるか */
+  async startMusic(at = 0, lead = 0) {
     if (!this.track || !this.ctx || this.musicWanted || this.closed) return;
     this.musicWanted = true;
-    const session = this.session;
+    const session = this.session, due = this.ctx.currentTime + lead / 1000;
     const { track, s } = this;
     try {
       const buf = await this.load(track.src);
@@ -233,14 +239,14 @@ export class CardAudio {
       const src = this.ctx.createBufferSource();
       const g = this.ctx.createGain();
       src.buffer = buf;
-      const t = this.ctx.currentTime;
+      const t = Math.max(due, this.ctx.currentTime);
       g.gain.setValueAtTime(0, t);
       const until = this.effectsEnd(), up = t + s.fadeInMs / 1000; g.gain.linearRampToValueAtTime(until > up ? this.quietLevel : this.level, up); if (until > up) g.gain.setTargetAtTime(this.level, until, 0.35);
       this.bgm = g; this.musicAt = t - at; this.length = track.endSec > 0 ? Math.min(track.endSec, buf.duration) - from : buf.duration - from;
       // fadeSec: 終わりに向けて小さくしていく秒数（繰り返し用に作った曲を、自然に終わらせる）
       const out = this.ctx.createGain(), stop = this.musicAt + this.length; if (track.fadeSec && at < this.length - track.fadeSec) { out.gain.setValueAtTime(1, stop - track.fadeSec); out.gain.linearRampToValueAtTime(0, stop); }
       src.connect(g).connect(out).connect(this.master);
-      src.start(0, from + at);
+      src.start(t, from + at);
       this.musicStarted = true;
       this.keep({ src, g });
       this.onChange();

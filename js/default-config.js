@@ -134,7 +134,7 @@ export default {
     "volume": 0.4,
     "duck": 0.4,
     "duckEffects": 0.25,
-    "fadeInMs": 150,
+    "fadeInMs": 10,
     "fadeOutMs": 450,
     "tracks": [
       {
@@ -148,6 +148,7 @@ export default {
         "volume": 0.78,
         "bpm": 169.95,
         "beatSec": 0.111,
+        "soundSec": 0.06,
         "solos": [
           [
             48.08,
