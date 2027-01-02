@@ -81,7 +81,7 @@ const cues = [
   ['G', () => tm.finale.signature, () => { ui.signatureText.hidden = false; burst(160); nextBits = clock.now + 1; }],
   ['G', () => tm.finale.greeting, () => { document.body.dataset.greet = ''; }],
 ];
-const audio = new CardAudio(config.audio, { onChange: paintAudio, onUnavailable: () => toast(copy().audioUnavailable) });
+const audio = new CardAudio(config.audio, { onChange: paintAudio, onUnavailable: () => toast(copy().audioUnavailable), onBlocked: () => toast(copy().audioTouch) });
 const drones = new Drones(ui.drones, { reduced }), confetti = new Confetti(ui.confetti), opening = new Opening(ui.opening, { reduced });
 
 function view() {
@@ -321,7 +321,7 @@ function paintAudio() {
 }
 ui.audioBtn.addEventListener('click', () => audio.toggle());
 // iPhone では着信や画面ロックのあとに音が止まったままになることがある。次に画面へ触れたときに再開する
-for (const type of ['touchend', 'pointerup']) document.addEventListener(type, (e) => { if (!ui.audioBtn.contains(e.target)) audio.revive(); }, { capture: true, passive: true });
+for (const type of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(type, (e) => { if (!ui.audioBtn.contains(e.target)) audio.revive(); }, { capture: true, passive: true });
 function toast(text) { ui.toast.textContent = text; ui.toast.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => ui.toast.classList.remove('show'), 5000); }
 
 /* ---------- 作成と編集 ---------- */

@@ -13,6 +13,7 @@ import { Robot, Rocket } from './robot3d.js';
 import { Fete } from './fete3d.js';
 import { parade } from './parade.js';
 import { satelliteAt, satelliteCanvas } from './satellite.js';
+import { TRAIL, ufoAt, ufoCanvas } from './ufo.js';
 import { morphAt, robotsAt } from './robot.js';
 import { buildPiano } from './piano.js';
 
@@ -82,6 +83,7 @@ void main(){vec2 q=vec2(p.x*.24+p.y*.07,p.y*.20-p.x*.05);float t=time*.10;
  k=pow(k,vec3(1.3))*mix(.42,1.,smoothstep(16.,4.,p.y))*(.12+.72*power+.35*flash);gl_FragColor=vec4(k*dim,1.);${OUT}}` });
     const q = new THREE.Mesh(new THREE.PlaneGeometry(120, 90), m); q.position.set(0, 20, -14); q.renderOrder = -5; this.scene.add(q);
     const t = new THREE.CanvasTexture(satelliteCanvas()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.satellite = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); this.satellite.renderOrder = -4; this.satellite.visible = false; this.scene.add(this.satellite);
+    { const t = new THREE.CanvasTexture(ufoCanvas()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.ufo = Array.from({ length: TRAIL + 1 }, (_, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false })); m.renderOrder = -3 - i / 10; m.visible = false; this.scene.add(m); return m; }); }
   }
 
   /** 電球。at: [x, y, z, 流れの順番(0〜1), 大きさ, 色(0 金 / 1 桃 / 2 青)] */
@@ -245,6 +247,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     // 門松、富士山、花火。山が浮かぶと幕を暗くする
     this.wall.uniforms.dim.value *= lerp(1, 0.6, this.fete.update(v.fete, v.feteStop, this.sets, calm, u.px.value));
     // 幕のすぐ手前を、人工衛星がうっすらと横切る
+    { const a = this.w / this.h, z = -13.5, H = p.h - (z - BOARD.z) * TAN2, list = ufoAt(v.run, this.sets, v.cue, a); this.ufo.forEach((m, i) => { const o = list[i]; m.visible = !!o; if (o) { m.position.set(p.x + (o.x - 0.5) * H * a, p.y + (0.5 - o.y) * H, z); m.scale.setScalar(o.size * H); m.rotation.z = -o.turn; m.material.opacity = o.alpha; } }); }
     { const a = this.w / this.h, o = satelliteAt(v.orbit, this.sets.narrow, a), m = this.satellite, z = -13.6, H = p.h - (z - BOARD.z) * TAN2; m.visible = !!o; if (o) { m.position.set(p.x + (o.x - 0.5) * H * a, p.y + (0.5 - o.y) * H, z); m.scale.setScalar(o.size * H); m.rotation.z = o.turn; m.material.opacity = o.alpha; } }
     if (this.smoke.visible) for (const s of this.smoke.children) { const d = s.userData; s.position.set(((d.x + now * 0.0003 * (0.5 + d.s) + 60) % 24) - 12, 0.7 + 0.2 * Math.sin(now * 0.0004 + d.s * 9), d.z); s.material.opacity = (0.05 + 0.1 * lit) * (1 - Math.pow(Math.abs(s.position.x) / 12, 3)); }
     if (this.board.draw(v.B)) this.boardTex.needsUpdate = true;

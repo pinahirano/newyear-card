@@ -10,6 +10,7 @@ import { parade } from './parade.js';
 import { fillAt, soloAt } from './solo.js';
 import { closingAt } from './closing.js';
 import { satelliteAt, satelliteCanvas } from './satellite.js';
+import { ufoAt, ufoCanvas } from './ufo.js';
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 
@@ -68,6 +69,7 @@ export class Stage2D {
     g.globalCompositeOperation = 'lighter'; for (const [i, c] of ['60,190,70', '150,190,30', '20,170,130', '50,160,60', '130,180,40'].entries()) { const x = w * (0.5 + 0.46 * Math.sin(i * 1.9 + time * 0.13)), y = hz * (0.45 + 0.35 * Math.cos(i * 2.3 + time * 0.1)), R = Math.max(w, h) * 0.34, q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, `rgba(${c},${0.26 * on})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(0, 0, w, hz + 2); } g.globalCompositeOperation = 'source-over';
     const poly = (pts, c) => { g.beginPath(); for (const [x, y, z] of pts) { const q = P(x, y, z); g.lineTo(q.x, q.y); } g.closePath(); g.fillStyle = c; g.fill(); };
     { const o = satelliteAt(v.orbit, sets.narrow, w / h); if (o) { const W = o.size * h; this.satellite ??= satelliteCanvas(); g.save(); g.globalAlpha = o.alpha; g.translate(o.x * w, o.y * h); g.rotate(-o.turn); g.drawImage(this.satellite, -W / 2, -W / 4, W, W / 2); g.restore(); } }
+    for (const o of ufoAt(v.run, sets, v.cue, w / h).reverse()) { const W = o.size * h; this.ufo ??= ufoCanvas(); g.save(); g.globalAlpha = o.alpha; g.translate(o.x * w, o.y * h); g.rotate(o.turn); g.drawImage(this.ufo, -W / 2, -W / 4, W, W / 2); g.restore(); }
     // 花火、富士山（山を後に描き、花火が後ろから上がるように見せる）
     const peak = fujiAt(v.fete, calm); if (peak > 0) {
       g.fillStyle = `rgba(2,16,12,${0.45 * peak})`; g.fillRect(0, 0, w, hz + 2);
