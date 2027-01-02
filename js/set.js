@@ -24,11 +24,9 @@ export const CHORUS = { x: -7.5, gap: 1.5 };
 export const CONGA = 6.08;
 export const STAIRS = { x: 5.45, w: 11, n: 10, front: 0.9 };
 
-/** ヒューマノイドの、1回転で進む距離とミリ秒、空中2回転で進む距離とミリ秒と上がる高さ、体の大きさ、手前の通り道の奥行き */
-export const PASS = { STRIDE: 2.8, SPIN: 1000, LEAP: 2.84, LEAP_MS: 1700, RISE: 2.25, SIZE: 1.42, LANE: 2.4 };
-/** 4足歩行ロボットの大きさと、手前の通り道の奥行き */
-export const WALK = { SIZE: 1.25, LANE: 1.55 };
-/** ロケットが着陸する場所（奥の段の奥行き）、2体が前へ出て止まる奥行き、着陸するまでの時間、ヒューマノイドが歩き出す時刻 */
+/** ヒューマノイドの、バック転1回転で進む距離とミリ秒、退場のときに何倍の速さで回るか、体の大きさ、手前で並ぶ奥行きと、中央からの横の距離 */
+export const PASS = { STRIDE: 2.8, SPIN: 1000, FAST: 1.8, SIZE: 1.42, LANE: 2.4, GAP: 1.5 };
+/** ロケットが着陸する場所（奥の段の奥行き）、2体が横へ曲がる奥行き、着陸するまでの時間、1体目が歩き出す時刻 */
 export const DECK = { z: -8.6, front: -5.55, land: 2600, out: 3250 };
 const WIDER = 1.28;
 /** 画面の縦横比に合わせた、パネルの置き場所と3つの構図。h はパネルの面で画面に入る高さ。 */
@@ -39,19 +37,21 @@ export function solveSet(asp) {
   const zoomH = Math.max(full / 0.84, BOARD.w / 0.965 / asp);
   const finalH = wideH * (narrow ? 0.92 : 1.08);
   const finalY = (narrow ? 5.6 : top + 0.75 - wideH / 2) + (narrow ? 1 : 0.6), near = finalH / (finalH - (PASS.LANE - BOARD.z) * TAN2);      // near: 手前の通り道が、パネルの面の何倍に見えるか
-  const wideY = narrow ? 5.6 : top + 0.75 - wideH / 2, bottom = board.y - BOARD.h / 2;
+  const danceH = finalH * (narrow ? 0.98 : 0.84), wideY = narrow ? 5.6 : top + 0.75 - wideH / 2, bottom = board.y - BOARD.h / 2;
   return {
     narrow, board, kit: narrow ? 2.1 : 6.81, chorus: narrow ? -3.6 : CHORUS.x, lift: Math.max(wideY + wideH * 0.56, wideY + 1 + finalH / 2) - bottom + 0.5,      // これだけ上げると画面の外に隠れる
     conga: narrow ? 4.6 : 9.08,      // ドラムの外側
-    // ロボットの通り道。half: 画面の外までの横の距離 / dip: 足元が入るようにカメラを下げる量 / up: ロケットの横の位置 / lane: 4足歩行ロボットが階段を下りる横の位置
+    // ロボットの通り道。half: 画面の外までの横の距離 / dip: 足元が入るようにカメラを下げる量 / up: ロケットの横の位置 / lane: 階段を下りる横の位置
     // run（時刻の表）は、parade.js がここへ書き足す
     // wider: 縦画面で、階段を下りる間に何倍の広さまで引くか
-    wider: narrow ? WIDER : 1, half: ((finalH * asp) / 2 / near) * (narrow ? WIDER : 1) + 1.7, dip: Math.max(0, finalY - (finalH / 2 - 0.5) / near), up: narrow ? -0.15 : 0, lane: narrow ? 5.8 : 7.1,
+    wider: narrow ? WIDER : 1, half: ((finalH * asp) / 2 / near) * (narrow ? WIDER : 1) + 1.7, dip: Math.max(0, finalY - (finalH / 2 - 0.5) / near), up: narrow ? -0.15 : 0, lane: narrow ? 5.8 : 6.5,
     // 羊の入場。edge: 奥行き z で、体が画面の外に隠れる横の位置 / enter: 手前の床が入るようにカメラを下げる量
     edge: (z) => { const D = (wideH * 1.12) / TAN2; return (wideH * 0.56 * asp * (D - (z - BOARD.z))) / D + 1.1; }, enter: Math.max(0, wideY - (wideH / 2 - 0.45) * (1 - (7.7 * TAN2) / wideH)),
     wide: { x: 0, y: wideY, h: wideH },
     zoom: { x: board.x, y: mid - zoomH * (narrow ? 0.03 : 0.015), h: zoomH },
     final: { x: 0, y: finalY, h: finalH },
+    // 踊りの間の構図。手前の2体の足元が入る高さまで寄る
+    dance: { x: 0, y: lerp(finalY, (danceH - (PASS.LANE - BOARD.z) * TAN2) / 2 - 0.4, narrow ? 0.6 : 1), h: danceH },
   };
 }
 /** 奥の袖の壁。右側の輪郭 [x, y]（左側は左右反対）と奥行き。wallY: 縦画面では、ロゴが入るように少し高くする */
@@ -92,7 +92,9 @@ export function cameraPose(set, v, tm) {
   if (G < 0) return p;
   const q = mix(p, set.final, smoother(G, 0, fi.pullBack)), { back, end } = set.run, low = smoother(v.run, back, back + 1700) * (1 - smoother(v.run, end - 1000, end));
   const off = smoother(v.run, back - 1700, back + 300) * (1 - smoother(v.run, end - 1100, end));      // 縦画面では、階段が入るように少し引く
-  const near = v.near ?? 0; return v.run >= 0 || near > 0 ? { ...q, y: q.y - set.dip * Math.max(v.run >= 0 ? low : 0, near), h: q.h * lerp(1, set.wider, Math.max(v.run >= 0 ? off : 0, near)) } : q;      // near: 羊のあいさつの間も、同じだけ手前を映す
+  const near = v.near ?? 0; if (!(v.run >= 0 || near > 0)) return q;
+  const shot = { ...q, y: q.y - set.dip * Math.max(v.run >= 0 ? low : 0, near), h: q.h * lerp(1, set.wider, Math.max(v.run >= 0 ? off : 0, near)) }, { dance, leave } = set.run, close = v.run >= 0 ? smoother(v.run, dance - 700, dance + 800) * (1 - smoother(v.run, leave - 900, leave + 300)) : 0;
+  return close > 0 ? mix(shot, set.dance, close) : shot;      // near: 羊のあいさつの間も、同じだけ手前を映す
 }
 /** パネルを定位置からどれだけ上げておくか。天井から下りてきて、発表が終わると上がって消える。発表がないときは出さない。 */
 export function boardLift(set, v, tm) {

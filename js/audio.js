@@ -114,6 +114,8 @@ export class CardAudio {
     const t = this.track; if (!this.bgm || !t?.bpm) return now / 500;
     return ((t.startSec + this.played() - (t.beatSec || 0)) * t.bpm) / 60;
   }
+  /** 1拍のミリ秒 */
+  get beatMs() { return this.bgm && this.track?.bpm ? 60000 / this.track.bpm : 500; }
   /** ギターソロの区間（曲の solos、秒）にいる度合い 0〜1 */
   solo() {
     const t = this.track; if (!this.bgm || !t?.solos) return 0; const p = t.startSec + this.played();

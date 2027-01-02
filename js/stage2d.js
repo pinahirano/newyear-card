@@ -1,8 +1,7 @@
 // 3D描画を使えない環境向けの簡易描画。操作と演出の順序は本編と同じ。
-import { MARK, WALL, wallMarks, wallY, launchPad, drumName, BOARD, CHORUS, DECK, PASS, WALK, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
+import { MARK, WALL, wallMarks, wallY, launchPad, drumName, BOARD, CHORUS, DECK, PASS, guitarBody, PIANO, pianoOutline, RISER, RING, STAIRS, clamp, lerp, smooth, smoother, solveSet, cameraPose, boardLift, project } from './set.js';
 import { HIP, foot, playing, walkAt } from './entrance.js';
-import { morphAt, robotAt } from './robot.js';
-import { dogAt } from './dog.js';
+import { morphAt, robotsAt } from './robot.js';
 import { ROCKET, girth, rocketAt } from './rocket.js';
 import { FIRE_Z, FUJI, fujiAt, fujiCanvas, fujiSpot, pineAt, pines, sparks } from './fete.js';
 import { VINE, glintCanvas, glints, vineImage, vineSpot } from './vineyard.js';
@@ -159,21 +158,14 @@ export class Stage2D {
       this.board.draw(v.B); const fw = BOARD.faceW * o.s, fh = (fw * BH) / BW; g.drawImage(this.board.canvas, o.x - fw / 2, o.y - fh / 2, fw, fh); const dim = 0.5 * (1 - lit); if (dim > 0) { g.fillStyle = `rgba(1,8,4,${dim})`; g.fillRect(o.x - fw / 2, o.y - fh / 2, fw, fh); }
       const X = BOARD.w / 2 - 0.19, Y = BOARD.h / 2 - 0.19; for (let i = 0; i < 34; i++) { const x = lerp(-X, X, i / 33); dot(P(x + sets.board.x, by + Y, BOARD.z), 0.055, i); dot(P(x + sets.board.x, by - Y, BOARD.z), 0.055, -i); } for (let i = 1; i < 17; i++) { const y = lerp(-Y, Y, i / 17); dot(P(sets.board.x - X, by + y, BOARD.z), 0.055, i); dot(P(sets.board.x + X, by + y, BOARD.z), 0.055, -i); }
     }
-    // 4足歩行ロボット
+    // ヒューマノイド2体
     const inDoor = (ok, draw) => { if (!ok) return draw(); const { DOOR, DOOR_H, R } = ROCKET, r = rocketAt(v.run, sets), a = P(sets.up - DOOR * r.door, RISER.y + DOOR_H, DECK.z + R), b = P(sets.up + DOOR * r.door, RISER.y, DECK.z + R); g.save(); g.beginPath(); g.rect(a.x, a.y, b.x - a.x, b.y - a.y); g.clip(); draw(); g.restore(); };      // ロケットの中にいる間は、開いた扉の中だけに描く
-    const drawDog = () => { const dog = dogAt(v.run, sets); if (!dog) return;
-      const K = WALK.SIZE, line = (pts, r, c) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = P(...p); g.lineWidth = r * K * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c) => { const q = P(...p); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * K * q.s, 0, 7); g.fill(); };
-      const cp = Math.cos(dog.pitch), sp = Math.sin(dog.pitch), at = (f, u, r = 0) => { const a = (f * cp - u * sp) * K; return [dog.x + dog.fx * a - dog.fz * r, dog.y + (u * cp + f * sp) * K, dog.z + dog.fz * a + dog.fx * r]; }, back = dog.fz < -0.5;
-      const leg = (l) => { line([l.hip, l.knee, l.foot], 0.12, '#dfe7e3'); for (const p of [l.hip, l.knee, l.foot]) disc(p, 0.065, '#23282c'); }, legs = [...dog.legs].sort((a, b) => a.hip[2] - b.hip[2]);
-      const head = () => { const h = at(0.74, 0.25), turn = Math.max(dog.wave, clamp(dog.fz * 1.4)), e = [h[0] + dog.fx * 0.08 * (1 - turn), h[1], h[2]]; disc(h, 0.16, '#f1f5f3'); if (!back) { disc(e, 0.105, '#050a0c'); for (const d of [-0.045, 0.045]) disc([e[0] + d, e[1] + 0.015, e[2]], 0.022, '#7dffd8'); } };
-      if (back) head(); legs.slice(0, 2).forEach(leg); line([at(-0.55, 0.1), at(-0.68, 0.38)], 0.03, '#23282c'); disc(at(-0.68, 0.38), 0.04, '#7dffd8'); line([at(-0.43, -0.05), at(0.43, -0.05)], 0.26, '#23282c'); line([at(-0.4, 0.04), at(0.4, 0.04)], 0.27, '#f1f5f3'); if (!back) { line([at(0.5, 0.06), at(0.68, 0.22)], 0.13, '#23282c'); head(); } legs.slice(2).forEach(leg);
+    const drawBot = (bot) => {
+      if (!bot) return; const K = PASS.SIZE, J = (p) => P(...bot.world(p)), line = (pts, r, c) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = J(p); g.lineWidth = r * K * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c) => { const q = J(p); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * K * q.s, 0, 7); g.fill(); };
+      const face = Math.sin(bot.yaw), order = Math.cos(bot.yaw) >= 0 ? [0, 1] : [1, 0], arm = (i) => { const s = bot.sides[i], n = s.shoulder ?? [...bot.neck, s.elbow[2]]; line([n, s.elbow, s.hand], 0.1, i === order[0] ? '#c3cfca' : '#f1f5f3'); disc(s.elbow, 0.06, '#23282c'); disc(s.hand, 0.075, '#12d07c'); }, leg = (i) => { const s = bot.sides[i]; line([s.root ?? [...bot.hip, s.foot[2] * 0.8], s.knee, s.foot], 0.16, i === order[0] ? '#d3ddd9' : '#e6edea'); for (const p of [s.knee, s.foot]) disc(p, 0.065, '#23282c'); };
+      arm(order[0]); order.forEach(leg); const z0 = bot.side ?? 0, z1 = bot.lean ?? 0, z2 = bot.headZ ?? 0; line([[...bot.hip, z0], [...bot.neck, z1]], 0.29 + 0.1 * Math.abs(face), '#f1f5f3'); if (face > 0.3) disc([lerp(bot.hip[0], bot.neck[0], 0.72) - 0.1, lerp(bot.hip[1], bot.neck[1], 0.72), lerp(z0, z1, 0.72)], 0.05, '#19c653'); arm(order[1]);
+      disc([...bot.head, z2], 0.165, '#f1f5f3'); const c = Math.cos(bot.tilt), q = Math.sin(bot.tilt), eye = (z) => [bot.head[0] - c * 0.09, bot.head[1] + q * 0.09, z2 + z]; disc(eye(0), 0.09 + 0.02 * Math.abs(face), '#050a0c'); if (face > 0.3) for (const z of [-0.045, 0.045]) disc(eye(z), 0.024, '#7dffd8'); else disc(eye(0), 0.035, '#7dffd8');
     };
-    const drawBot = () => {
-      const bot = robotAt(v.run, sets); if (!bot) return; const K = PASS.SIZE, J = (p) => P(...bot.world(p)), line = (pts, r, c) => { g.lineCap = g.lineJoin = 'round'; g.strokeStyle = c; g.beginPath(); for (const p of pts) { const q = J(p); g.lineWidth = r * K * q.s; g.lineTo(q.x, q.y); } g.stroke(); }, disc = (p, r, c) => { const q = J(p); g.fillStyle = c; g.beginPath(); g.arc(q.x, q.y, r * K * q.s, 0, 7); g.fill(); };
-      const face = Math.sin(bot.yaw), order = Math.cos(bot.yaw) >= 0 ? [0, 1] : [1, 0], arm = (i) => { const s = bot.sides[i], n = [...bot.neck, s.elbow[2]]; line([n, s.elbow, s.hand], 0.1, i === order[0] ? '#c3cfca' : '#f1f5f3'); for (const p of [s.elbow, s.hand]) disc(p, 0.06, '#23282c'); }, leg = (i) => { const s = bot.sides[i]; line([[...bot.hip, s.foot[2] * 0.8], s.knee, s.foot], 0.16, i === order[0] ? '#d3ddd9' : '#e6edea'); for (const p of [s.knee, s.foot]) disc(p, 0.065, '#23282c'); };
-      arm(order[0]); order.forEach(leg); line([bot.hip, bot.neck], 0.29 + 0.1 * Math.abs(face), '#f1f5f3'); if (face > 0.3) disc([lerp(bot.hip[0], bot.neck[0], 0.72) - 0.1, lerp(bot.hip[1], bot.neck[1], 0.72), 0], 0.05, '#19c653'); arm(order[1]);
-      disc(bot.head, 0.165, '#f1f5f3'); const c = Math.cos(bot.tilt), q = Math.sin(bot.tilt), eye = (z) => [bot.head[0] - c * 0.09, bot.head[1] + q * 0.09, z]; disc(eye(0), 0.09 + 0.02 * Math.abs(face), '#050a0c'); if (face > 0.3) for (const z of [-0.045, 0.045]) disc(eye(z), 0.024, '#7dffd8'); else disc(eye(0), 0.035, '#7dffd8');
-    };
-    if (v.run >= 0) { inDoor(v.run < sets.dog.start + 250, drawDog); inDoor(v.run < DECK.out + 250, drawBot); }
+    if (v.run >= 0) robotsAt(v.run, sets, v.cue).map((bot, i) => [bot, v.run < sets.bots[i].start + 250]).reverse().forEach(([bot, inside]) => inDoor(inside, () => drawBot(bot)));      // 先に降りた1体を手前に描く
   }
 }

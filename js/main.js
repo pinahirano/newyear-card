@@ -9,6 +9,7 @@ import { Drones } from './drones.js';
 import { Confetti } from './confetti.js';
 import { Opening } from './opening.js';
 import { BOARD, RISER, boardLift, clamp, smooth, project, reducedVeil } from './set.js';
+import { parade, tempo } from './parade.js';
 import { Board } from './board.js';
 import { closeUp } from './closing.js';
 
@@ -37,13 +38,17 @@ let list = [], at = -1, rank = null, lastTap = -1e9, nextBits = 0;
 const readyAt = () => tm.finale.signature + lap;
 /** ロボットの登場から、羊の変身が終わるまでの長さ */
 const demo = () => Math.max(stage.sets.run.out + 3400, stage.sets.run.end) + 100;
+/** 門松が下りてくるまでに、最低でも空ける長さ。2体が袖へ消えたすぐあと */
+const parted = () => stage.sets.run.out + 500;
+/** 踊りを曲の拍に合わせるために、踊り始めを何ミリ秒遅らせるか。曲が鳴っていなければ 0 */
+const cue = () => { const r = running(); if (r < 0) return 0; const { dance, count } = stage.sets.run; if (r < dance || audio.past >= 0) return 0; const ms = audio.beatMs, n = Math.round(count / ms), b = audio.beat(clock.now) - (r - dance) / ms; return (Math.ceil(b / n - 1e-3) * n - b) * ms; };
 /** ドローンが1周したら、ロケットが来てロボットが演技をする。現れてからのミリ秒（いないときは -1） */
 const running = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - readyAt(); return t >= 0 && t < demo() ? t : -1; };      // 登場は1回だけ
 /** 門松が現れる時刻。ドローンの周の切れ目に合わせる。曲がその前に終わるカードでは、着陸と花火を見せられるように早める。一度現れたら動かさない */
 let feteAt = -1, credit = '', boomAt = 0;
 function feteFrom() {
   if (feteAt >= 0) return feteAt; if (clock.g0 < 0 || !lap) return Infinity;
-  const base = clock.g0 + readyAt(), one = lap + tm.droneShow.morph, first = reduced ? 0 : demo(), at = base + Math.max(first, Math.min(one * Math.ceil(demo() / one), end ? end.at - base - FETE.show : Infinity)); if (clock.now >= at) feteAt = at; return at;
+  const base = clock.g0 + readyAt(), one = lap + tm.droneShow.morph, first = reduced ? 0 : parted(), at = base + Math.max(first, Math.min(one * Math.ceil(parted() / one), end ? end.at - base - FETE.show : Infinity)); if (clock.now >= at) feteAt = at; return at;
 }
 /** 門松が現れてからのミリ秒（まだなら -1） */
 const feting = () => { const t = clock.now - feteFrom(); return t >= 0 ? t : -1; };
@@ -82,7 +87,7 @@ const drones = new Drones(ui.drones, { reduced }), confetti = new Confetti(ui.co
 function view() {
   const since = (z) => (z < 0 ? -1 : clock.now - z), fixed = rank && clock.now >= rank.f;
   const E = since(clock.e0), O = E < 0 || reduced ? -1 : clock.now - end.bow, hush = smooth(Math.max(E, audio.past), 0, 450), raw = panel ? 0 : E < 0 ? audio.beat(clock.now) : end.beat, beat = raw + (Math.floor(raw) + 0.5 - raw) * hush;
-  return { E, O, hush, near: O >= 0 ? closeUp(O, stage.sets) : 0, D: clock.g0 < 0 ? -1 : flying(clock.now - clock.g0), now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length && !panel, run: running(), fete: feting(), feteStop: O >= 0 ? clock.now - feteFrom() - O + stage.sets.closing.ms - 1200 : Infinity, orbit: orbit(), beat, solo: E < 0 ? audio.solo() : 0, state, reduced };
+  return { E, O, hush, near: O >= 0 ? closeUp(O, stage.sets) : 0, D: clock.g0 < 0 ? -1 : flying(clock.now - clock.g0), now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S: since(clock.s0), G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length && !panel, run: running(), cue: cue(), fete: feting(), feteStop: O >= 0 ? clock.now - feteFrom() - O + stage.sets.closing.ms - 1200 : Infinity, orbit: orbit(), beat, solo: E < 0 ? audio.solo() : 0, state, reduced };
 }
 function stateAt({ T, S, G }) {
   if (clock.t0 < 0) return 'LOAD';
@@ -170,6 +175,8 @@ ui.app.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse') r
 ui.app.addEventListener('pointerleave', () => { mouse = null; });
 
 function runCues() {
+  // ロボットが来る前に、踊りの速さを曲に合わせておく
+  if ((clock.g0 < 0 || clock.now < clock.g0 + readyAt()) && tempo(audio.beatMs)) parade(stage.sets);
   const v = view();
   cues.forEach(([axis, at, run], i) => { if (!fired.has(i) && v[axis] >= at()) { fired.add(i); run(); } });
   // 花火の音。画面が止まっていた間の分は鳴らさない。動きを減らす設定では、花火と一緒に省く

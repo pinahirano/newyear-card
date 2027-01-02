@@ -9,11 +9,11 @@ import { FOV, TAN2, BOARD, RISER, RING, STAIRS, KIT, CHORUS, CONGA, clamp, lerp,
 import { Board, W as BW, H as BH } from './board.js';
 import { signCanvas } from './sign.js';
 import { SheepBand } from './sheep.js';
-import { Dog, Robot, Rocket } from './robot3d.js';
+import { Robot, Rocket } from './robot3d.js';
 import { Fete } from './fete3d.js';
 import { parade } from './parade.js';
 import { satelliteAt, satelliteCanvas } from './satellite.js';
-import { morphAt } from './robot.js';
+import { morphAt, robotsAt } from './robot.js';
 import { buildPiano } from './piano.js';
 
 const TIERS = [
@@ -170,9 +170,9 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
 
   buildFloor() {
     // 映り込みは、上下を反転した写しを半透明の床の下に置いて表す
-    this.robot = new Robot(); this.dog = new Dog(); this.rocket = new Rocket(this.glow); this.set.add(this.robot.group, this.dog.group, this.rocket.group, this.rocket.smoke); this.mirrorSet = this.set.clone(true); this.mirrorSet.scale.y = -1; this.scene.add(this.mirrorSet);
+    this.robots = [new Robot(), new Robot()]; this.rocket = new Rocket(this.glow); this.set.add(...this.robots.map((r) => r.group), this.rocket.group, this.rocket.smoke); this.mirrorSet = this.set.clone(true); this.mirrorSet.scale.y = -1; this.scene.add(this.mirrorSet);
     this.fete = new Fete(this.glow); this.scene.add(this.fete.group);      // 奥の段だけに出るので、床には映さない
-    const A = [], B = []; this.set.traverse((o) => A.push(o)); this.mirrorSet.traverse((o) => B.push(o)); this.pairs = [this.wallG, ...this.marks, this.boardG, this.halo, this.kit, this.conga, this.chorus, ...this.band.movers, ...this.robot.movers, ...this.dog.movers].map((o) => [o, B[A.indexOf(o)]]);
+    const A = [], B = []; this.set.traverse((o) => A.push(o)); this.mirrorSet.traverse((o) => B.push(o)); this.pairs = [this.wallG, ...this.marks, this.boardG, this.halo, this.kit, this.conga, this.chorus, ...this.band.movers, ...this.robots.flatMap((r) => r.movers)].map((o) => [o, B[A.indexOf(o)]]);
     this.floor = new THREE.ShaderMaterial({ transparent: true, uniforms: { ...this.u, solid: { value: 0 } }, vertexShader: 'varying vec3 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
       fragmentShader: `uniform float power,flash,solid,dim;varying vec3 w;void main(){vec2 g=abs(fract(w.xz/2.4)-.5);vec2 fw=fwidth(w.xz/2.4);float l=1.-min(smoothstep(0.,fw.x*1.4+.004,.5-g.x),smoothstep(0.,fw.y*1.4+.004,.5-g.y));
  float far=smoothstep(24.,-9.,w.z);vec3 c=mix(vec3(.02,.10,.055),vec3(.06,.34,.17),far)*(.18+.9*power+.35*flash)+vec3(.25,.55,.32)*l*.05*(.3+power);gl_FragColor=vec4(c*dim,mix(mix(.72,.50,far),1.,solid));${OUT}}` });
@@ -241,7 +241,7 @@ void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatri
     this.rig.position.y = this.rigY + end * (this.sets.narrow ? this.sets.wide.h * 0.12 : 4);      // 最後は、ドローンの文字に重ならない高さへ上げる
     // スポットライト。順に灯り、ゆっくり首を振る
     this.beams.forEach((b, i) => { const on = S < 0 ? 0 : smooth(S - st.lights - Math.abs(i - 3.5) * 170, 0, 260); b.u.on.value = on * lerp(1, 0.6, end) * (1 + u.flash.value * 0.8); b.eye.material.opacity = on * 0.8; b.pivot.rotation.z = (i - 3.5) * -0.05 + (calm ? 0 : 0.2 * Math.sin(now * 0.00042 + i * 1.7)); b.pivot.rotation.x = 0.08 + (calm ? 0 : 0.06 * Math.sin(now * 0.0003 + i)); });
-    this.band.update(v.beat, now, calm, S, this.sets, tm, morphAt(v.run, this.sets), v.solo, v.hush, v.O); this.robot.update(v.run, this.sets); this.dog.update(v.run, this.sets); this.rocket.update(v.run, this.sets);
+    this.band.update(v.beat, now, calm, S, this.sets, tm, morphAt(v.run, this.sets), v.solo, v.hush, v.O); robotsAt(v.run, this.sets, v.cue).forEach((p, i) => this.robots[i].update(p)); this.rocket.update(v.run, this.sets);
     // 門松、富士山、花火。山が浮かぶと幕を暗くする
     this.wall.uniforms.dim.value *= lerp(1, 0.6, this.fete.update(v.fete, v.feteStop, this.sets, calm, u.px.value));
     // 幕のすぐ手前を、人工衛星がうっすらと横切る

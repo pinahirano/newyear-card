@@ -1,4 +1,4 @@
-// 2体のロボットに共通の、道筋と足の運び。道筋に沿って進む時刻と、足を着く場所を先に決めておき、着いている足は動かさない。
+// ヒューマノイドの、道筋と足の運び。道筋に沿って進む時刻と、足を着く場所を先に決めておき、着いている足は動かさない。
 import { RISER, STAIRS, clamp, lerp, smooth, smoother } from './set.js';
 
 export const TREAD = (STAIRS.front - RISER.z) / STAIRS.n;
@@ -14,11 +14,11 @@ export function place(x, z) {
 export const arc = (cx, cz, r, a, b) => Array.from({ length: 25 }, (_, i) => { const t = lerp(a, b, i / 24) * Math.PI; return [cx + Math.cos(t) * r, cz + Math.sin(t) * r]; });
 
 const GAP = 0.05;
-/** 折れ線から道筋を作る。pace(x, z): そこでの速さ / stop: 終わりで止まるか */
-export function trail(raw, pace, { stop = false, soft = 14 } = {}) {
+/** 折れ線から道筋を作る。pace(x, z): そこでの速さ / stop: 終わりで止まるか / brake: 加速と減速の強さ */
+export function trail(raw, pace, { stop = false, soft = 14, brake = 4.4 } = {}) {
   const pts = []; let left = 0; for (let i = 1; i < raw.length; i++) { const [a, b] = [raw[i - 1], raw[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]); let d = left; for (; d < l; d += GAP) pts.push([lerp(a[0], b[0], d / l), lerp(a[1], b[1], d / l)]); left = d - l; }
   pts.push(raw.at(-1));
-  const n = pts.length, total = (n - 1) * GAP, want = pts.map(([x, z]) => pace(x, z)), start = (s) => Math.sqrt(4.4 * Math.max(0, s)) + 0.12, time = [0];
+  const n = pts.length, total = (n - 1) * GAP, want = pts.map(([x, z]) => pace(x, z)), start = (s) => Math.sqrt(brake * Math.max(0, s)) + 0.12, time = [0];
   for (let i = 1; i < n; i++) { let v = 0; for (let k = -soft; k <= soft; k++) v += want[clamp(i + k, 0, n - 1)] / (2 * soft + 1); v = Math.min(v, start((i - 0.5) * GAP), stop ? start(total - (i - 0.5) * GAP) : 99); time.push(time[i - 1] + (GAP / v) * 1000); }
   const pos = (d) => { const q = d / GAP, i = clamp(Math.floor(q), 0, n - 2), k = q - i; return [lerp(pts[i][0], pts[i + 1][0], k), lerp(pts[i][1], pts[i + 1][1], k)]; };
   return {

@@ -1,4 +1,4 @@
-// 2体のロボットを運ぶロケットの動き。上から奥の段へ着陸し、扉を開けて2体を降ろし、噴射して上へ飛び去る。3D と簡易表示の両方で使う。
+// ヒューマノイド2体を運ぶロケットの動き。上から奥の段へ着陸し、扉を開けて2体を降ろし、噴射して上へ飛び去る。3D と簡易表示の両方で使う。
 import { DECK, clamp, smooth, smoother } from './set.js';
 
 /** 胴の半径、まっすぐな胴の高さ、全体の高さ、扉の幅の半分と高さ */
@@ -8,7 +8,7 @@ export const girth = (y) => { const k = clamp((y - ROCKET.BODY) / (ROCKET.TALL -
 
 /** 動きの予定表。2体の予定表ができてから呼ぶ */
 export function rocketPlan(set) {
-  const close = set.dog.clear, go = close + 650;
+  const close = Math.max(...set.bots.map((b) => b.clear)), go = close + 650;
   return { close, go, ms: go + 2600, sky: set.final.y + set.final.h * 0.72 };
 }
 const puff = (t, from, ms) => clamp((t - from) / ms);
