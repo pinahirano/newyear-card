@@ -109,5 +109,5 @@ export function botPlans(set, beat) {
 const TURN = 280;
 /** 登場してから t ミリ秒の2体の姿。いないものは null。cue: 曲の拍に合わせるために、踊り始めを遅らせるミリ秒 */
 export const robotsAt = (run, set, cue = 0) => set.bots.map((b) => (run >= 0 ? b.pose(run, cue) : null));
-/** 羊がヒューマノイドの姿になる度合い 0〜1。2体が袖へ消えた直後の3秒だけ 1 になる */
-export function morphAt(run, set) { const t = run - set.run.out; return !(run >= 0) || t < 0 ? 0 : smooth(t, 0, 180) * (1 - smooth(t, 3180, 3360)); }
+/** 羊がヒューマノイドの姿になる度合い 0〜1。2体が袖へ消えた直後に変わり始め、ちょうど3秒後に羊へ戻りきる */
+export function morphAt(run, set) { const t = run - set.run.out; return !(run >= 0) || t < 0 ? 0 : smooth(t, 0, 180) * (1 - smooth(t, 2820, 3000)); }

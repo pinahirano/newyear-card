@@ -70,7 +70,7 @@ const flying = (G) => { if (clock.e0 < 0) return G; const t = clock.now - clock.
 const orbit = () => { const t = clock.g0 < 0 || reduced || !lap ? -1 : clock.now - clock.g0 - tm.finale.signature; if (t < 0) return -1; const one = lap + tm.droneShow.morph, k = ((t % one) / one - 0.3) / 0.62; return k <= 1 ? Math.max(-1, k) : -1; };
 const cues = [
   ['S', () => 0, () => { audio.effect('opening'); audio.cue('start'); }],
-  ['S', () => tm.start.music - 300, () => audio.cue('board', Math.max(0, tm.start.music - (clock.now - clock.s0)))],      // 少し前に予約する。羊が全員定位置につき、演奏を始める瞬間
+  ['S', () => Math.max(tm.start.music, tm.start.enter[1]), () => audio.cue('board')],      // 前もって予約しない（動きの遅い端末で、羊が着く前に鳴ってしまう）。羊が全員定位置につき、演奏を始める瞬間
   ['G', () => 0, () => { audio.duck(false); }],
   ['G', () => tm.finale.gate, () => { if (!reduced) audio.effect('launch'); }],      // ドローンが飛び立つ
   // ロケットと門松のエンジン音。着陸や浮き上がる時刻は、絵の動きに合わせて音の中に作ってある
@@ -87,7 +87,7 @@ const drones = new Drones(ui.drones, { reduced }), confetti = new Confetti(ui.co
 function view() {
   const since = (z) => (z < 0 ? -1 : clock.now - z), fixed = rank && clock.now >= rank.f;
   const E = since(clock.e0), O = E < 0 || reduced ? -1 : clock.now - end.bow, hush = smooth(Math.max(E, audio.past), 0, 450), raw = panel ? 0 : E < 0 ? audio.beat(clock.now) : end.beat, beat = raw + (Math.floor(raw) + 0.5 - raw) * hush;
-  const S = since(clock.s0), heard = S < 0 || reduced ? null : audio.sounded, M = heard === null || (heard < 0 && S > tm.start.music + 4000) ? S - tm.start.music : Math.max(heard, -1e6);      // M: 曲が聞こえ始めてからの時間。羊の演奏はこれに合わせる
+  const S = since(clock.s0), heard = S < 0 || reduced ? null : audio.sounded, M = heard === null || (heard < 0 && S > tm.start.music + 4000) ? S - tm.start.music : Math.max(heard, -130);      // M: 曲が聞こえ始めてからの時間。曲を待つ間は、ドラムがばちを振り上げたまま止まる。羊の演奏はこれに合わせる
   return { M, E, O, hush, near: O >= 0 ? closeUp(O, stage.sets) : 0, D: clock.g0 < 0 ? -1 : flying(clock.now - clock.g0), now: clock.now, T: clock.t0 < 0 ? 0 : clock.now - clock.t0, S, G: since(clock.g0), B: rank ? clock.now - rank.s : 1e9, F: fixed ? clock.now - rank.f : -1, skipZoom: !list.length && !panel, run: running(), cue: cue(), fete: feting(), feteStop: O >= 0 ? clock.now - feteFrom() - O + stage.sets.closing.ms - 1200 : Infinity, orbit: orbit(), beat, solo: E < 0 ? audio.solo() : 0, state, reduced };
 }
 function stateAt({ T, S, G }) {
