@@ -2,7 +2,7 @@
 import { RISER, clamp, lerp, rng, smooth, smoother } from './set.js';
 
 /** 時刻はすべて、門松が現れてからのミリ秒。land: 着陸 / fuji: 富士山が浮かぶ / fire: 最初の花火を打ち上げる / show: 締めくくりに入る前に、最低でも見せる長さ */
-export const FETE = { land: 2600, lag: 220, fuji: [3000, 5200], fire: 4900, show: 13000 };
+export const FETE = { land: 2600, lag: 220, fuji: [3000, 5200], fire: 4900, show: 12000 };
 /** 門松の寸法。竹は [横, 奥行き, 太さ, 高さ] */
 export const PINE = { R: 0.62, H: 0.95, tall: 3.3, bamboo: [[0, -0.1, 0.215, 3.3], [-0.31, 0.12, 0.195, 2.72], [0.3, 0.16, 0.185, 2.25]] };
 

@@ -141,16 +141,16 @@ export default {
         "label": {
           "ja": "「旗」を立てろ"
         },
-        "src": "./audio/hata-short.m4a",
+        "src": "./audio/hata-2min.m4a",
         "startSec": 0,
-        "endSec": 151.36,
+        "endSec": 123.12,
         "volume": 0.78,
-        "bpm": 170,
-        "beatSec": 0.121,
+        "bpm": 169.95,
+        "beatSec": 0.111,
         "solos": [
           [
-            62.2,
-            73.5
+            48.08,
+            59.38
           ]
         ]
       },
